@@ -41,6 +41,10 @@ export type DeckCard = PostWithCreator & {
   isPerson?: boolean;
   /** A person card: who they're looking for, as words. */
   personSeeks?: string[];
+  /** A person card: what they make (category ids), school and badge, for the filters. */
+  personMakes?: string[];
+  ownerSchool?: string | null;
+  ownerBadge?: string | null;
 };
 
 /** A person, shaped as a card: their photos above, name and what they do on the plate. */
@@ -65,6 +69,9 @@ export function personCard(p: ScenePerson): DeckCard {
       founding: p.founding,
     },
     personSeeks: p.seeks.map((s) => categoryLabel(s, p.seeks_other)),
+    personMakes: p.makes,
+    ownerSchool: p.school,
+    ownerBadge: p.badge,
     isPerson: true,
   };
 }

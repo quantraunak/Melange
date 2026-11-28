@@ -68,6 +68,7 @@ import AccountSafetyDialog from "./AccountSafetyDialog";
 import ConnectSwipeCard from "./ConnectSwipeCard";
 import ExploreView from "./ExploreView";
 import ProfileSetup from "./ProfileSetup";
+import { CATEGORIES, toCategory } from "../lib/categories";
 import Logo from "./Logo";
 import PortfolioLightbox from "./PortfolioLightbox";
 import ProfileReviews from "./ProfileReviews";
@@ -327,6 +328,8 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
   const [connectErr, setConnectErr] = useState("");
   const [detailPost, setDetailPost] = useState<PostWithCreator | null>(null);
   const [connectSearch, setConnectSearch] = useState("");
+  /** "What are you looking for?": a category id, or "" for everyone. */
+  const [connectCat, setConnectCat] = useState("");
   const [matchToast, setMatchToast] = useState<string | null>(null);
 
   // Create Post
@@ -457,9 +460,12 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
   // --- Derived state ---
 
   const visiblePosts = (() => {
-    if (!connectSearch.trim()) return posts;
-    const q = connectSearch.toLowerCase();
-    return posts.filter((post) =>
+    const byCat = connectCat
+      ? posts.filter((post) => (post.roles?.length ? post.roles : post.looking_for ?? []).some((r) => toCategory(r) === connectCat))
+      : posts;
+    if (!connectSearch.trim()) return byCat;
+    const q = connectSearch.toLowerCase().replace(/^@/, "");
+    return byCat.filter((post) =>
       post.title.toLowerCase().includes(q) ||
       (post.description?.toLowerCase().includes(q) ?? false) ||
       (post.location?.toLowerCase().includes(q) ?? false) ||
@@ -727,7 +733,7 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
   useEffect(() => { if (activeTab === "profile") loadMyPosts(); }, [activeTab, loadMyPosts]);
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setCurrentPostIndex(0); }, [connectSearch]);
+  useEffect(() => { setCurrentPostIndex(0); }, [connectSearch, connectCat]);
 
   // Realtime: new messages in active chat
   useEffect(() => {
@@ -893,12 +899,23 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
           {activeTab === "connect" && (
             <div className="pt-3">
               <div className="flex items-center gap-2 mb-3">
+                <select
+                  value={connectCat}
+                  onChange={(e) => setConnectCat(e.target.value)}
+                  aria-label="What are you looking for?"
+                  className="flex-1 min-w-0 py-2 px-3 text-xs bg-blue-50 border border-blue-200 rounded-full"
+                >
+                  <option value="">What are you looking for?</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
+                </select>
                 <div className="flex-1 relative">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-blue-400" />
                   <input
                     value={connectSearch}
                     onChange={(e) => setConnectSearch(e.target.value)}
-                    placeholder="Role, location, skill..."
+                    placeholder="Name or @username"
                     className="w-full pl-8 pr-8 py-2 text-xs bg-blue-50 border border-blue-200 rounded-full focus:outline-none focus:ring-2 focus:ring-violet-300"
                   />
                   {connectSearch && (
@@ -941,28 +958,25 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
               ) : !currentPost ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center px-4">
                   <p className="text-blue-800 font-medium mb-1">
-                    {connectSearch ? "No posts match your filter." : "You're all caught up"}
+                    {connectSearch || connectCat ? "Nobody matches that yet." : "You've seen everyone for now ✨"}
                   </p>
                   <p className="text-gray-500 text-sm mb-4 max-w-[280px]">
-                    {connectSearch
-                      ? "Try role, city, or skill keywords — or clear the filter."
-                      : "Post a collab idea so others can swipe on you, or check Explore for ranked ideas near you."}
+                    {connectSearch || connectCat ? "Try something else, or clear the filter." : "New people join every week."}
                   </p>
-                  {connectSearch ? (
-                    <button type="button" onClick={() => setConnectSearch("")} className="text-sm text-violet-600 hover:underline">Clear filter</button>
+                  {connectSearch || connectCat ? (
+                    <button type="button" onClick={() => { setConnectSearch(""); setConnectCat(""); }} className="text-sm text-violet-600 hover:underline">Clear filter</button>
                   ) : (
                     <div className="flex flex-col gap-2 w-full max-w-[220px]">
+                      {/* Only starts over when asked; never loops on its own. Explore
+                          lists every project, swiped or not. */}
                       <button
                         type="button"
-                        onClick={() => setShowCreatePost(true)}
+                        onClick={() => setActiveTab("explore")}
                         className="melange-btn-primary text-sm font-semibold py-2.5 rounded-full text-white"
                       >
-                        Post a collab idea
+                        See everyone again
                       </button>
-                      <button type="button" onClick={() => setActiveTab("explore")} className="text-sm text-blue-800 hover:underline">
-                        Browse Explore
-                      </button>
-                      <button type="button" onClick={() => (userId ? loadPosts() : loadUser())} className="text-xs text-gray-400 hover:underline">Refresh feed</button>
+                      <p className="text-xs text-gray-400">Or check back later.</p>
                     </div>
                   )}
                 </div>

@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Plus, X } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 import { getMyPosts } from "@/lib/db";
@@ -30,100 +31,81 @@ export function useHasPosted(userId: string | null): boolean | null {
   return posted;
 }
 
-// The popup shows once per app launch; module scope so it survives remounts.
-let poppedThisLaunch = false;
+// Counted once per launch (module scope survives remounts).
+let launchCounted: Promise<number> | null = null;
+function countLaunch(): Promise<number> {
+  if (!launchCounted) {
+    launchCounted = AsyncStorage.getItem("app-opens")
+      .then((raw) => {
+        const n = (Number(raw) || 0) + 1;
+        AsyncStorage.setItem("app-opens", String(n)).catch(() => {});
+        return n;
+      })
+      .catch(() => 1);
+  }
+  return launchCounted;
+}
+let shownThisLaunch = false;
+
+const offKey = (userId: string) => `post-reminder-off:${userId}`;
 
 /**
- * Getting the first people on: until you have posted a project, Discover asks
- * you to. The first time Discover opens after launch that's a popup; after
- * that it's a card at the top. Never both at once, which read as a duplicate.
- * Both stop for good once you have a post.
- *
- * `after` takes the card's place once it's put off ("Later" or the X), so the
- * slot's next occupant (the notifications ask) still gets seen by people who
- * never post.
+ * The one reminder to post a project (there used to be a popup and a card).
+ * It shows until you post, or until you tap "I'm only looking for projects",
+ * and then never again; otherwise at most once every 3 times you open the
+ * app. `after` is what the slot shows otherwise (the notifications ask).
  */
 export function FirstPostNudge({
   posted,
-  top,
+  userId,
   after,
 }: {
   posted: boolean | null;
-  top: number;
+  userId: string | null;
+  top?: number;
   after?: ReactNode;
 }) {
   const router = useRouter();
-  const [cardHidden, setCardHidden] = useState(false);
   const [popup, setPopup] = useState(false);
-  const [popupDone, setPopupDone] = useState(poppedThisLaunch);
 
-  // First focus after launch: pop up. A beat after focus, not on it: right
-  // after posting, Discover still thinks you haven't until its re-check lands,
-  // and popping up then would nag someone who just did it.
-  // Later focuses: the card comes back instead.
   useFocusEffect(
     useCallback(() => {
-      setCardHidden(false);
-      if (poppedThisLaunch) {
-        setPopupDone(true);
-        return;
-      }
-      const t = setTimeout(() => {
-        poppedThisLaunch = true;
+      if (!userId || posted !== false || shownThisLaunch) return;
+      let live = true;
+      // A beat after focus: right after posting, Discover still thinks you
+      // haven't until its re-check lands.
+      const t = setTimeout(async () => {
+        const [off, opens] = await Promise.all([
+          AsyncStorage.getItem(offKey(userId)).catch(() => null),
+          countLaunch(),
+        ]);
+        if (!live || off === "1" || shownThisLaunch) return;
+        // Opens 1, 4, 7...: at most once every three.
+        if ((opens - 1) % 3 !== 0) return;
+        shownThisLaunch = true;
         setPopup(true);
       }, 900);
       return () => {
+        live = false;
         clearTimeout(t);
-        setPopup(false);
       };
-    }, [])
+    }, [userId, posted])
   );
 
-  if (posted !== false) return null;
-
+  const close = () => setPopup(false);
   const post = () => {
     setPopup(false);
-    setPopupDone(true);
     router.push("/post/new");
   };
-  const later = () => {
+  const never = () => {
     setPopup(false);
-    setPopupDone(true);
-    setCardHidden(true);
+    if (userId) AsyncStorage.setItem(offKey(userId), "1").catch(() => {});
   };
 
   return (
     <>
-      {!popupDone ? null : !cardHidden ? (
-        <View style={[styles.slot, { top }]} pointerEvents="box-none">
-          <View style={styles.card}>
-            <Pressable
-              onPress={() => setCardHidden(true)}
-              hitSlop={10}
-              style={styles.close}
-              accessibilityLabel="Hide for now"
-            >
-              <X size={16} color={colors.onBrandMuted} />
-            </Pressable>
-            <Text style={styles.title}>What are you working on?</Text>
-            <Text style={styles.body}>
-              Post your project and who you want to work with, so the right people find you.
-            </Text>
-            <Pressable
-              onPress={post}
-              style={({ pressed }) => [styles.btn, pressed && { opacity: 0.9 }]}
-              accessibilityRole="button"
-            >
-              <Plus size={18} color={colors.brand} />
-              <Text style={styles.btnText}>Post a project</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : (
-        after ?? null
-      )}
-
-      <Modal visible={popup} transparent animationType="fade" onRequestClose={later}>
+      {after ?? null}
+      <Modal visible={popup && posted === false} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.scrim}>
           <View style={styles.modal} accessibilityViewIsModal>
             <Text style={styles.modalTitle}>What project are you working on? ☆</Text>
@@ -139,7 +121,13 @@ export function FirstPostNudge({
               <Plus size={18} color={colors.onBrand} />
               <Text style={styles.modalBtnText}>Post a project</Text>
             </Pressable>
-            <Pressable onPress={later} hitSlop={8} accessibilityRole="button">
+            <Pressable onPress={() => { setPopup(false); router.push("/ideas"); }} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.later}>Need an idea?</Text>
+            </Pressable>
+            <Pressable onPress={never} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.later}>I&apos;m only looking for projects, I don&apos;t want to post</Text>
+            </Pressable>
+            <Pressable onPress={close} hitSlop={8} accessibilityRole="button">
               <Text style={styles.later}>Later</Text>
             </Pressable>
             <Text style={styles.sign}>Jolea &amp; Raunak xx ☆</Text>
