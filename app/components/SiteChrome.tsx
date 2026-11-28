@@ -89,7 +89,7 @@ export function GetTheAppCta({ heading }: { heading: string }) {
         {heading}
       </h2>
       <p className="mt-3 max-w-md leading-relaxed text-muted-ink">
-        Melange is free on iPhone and anyone can sign up. Find people whose work fits
+        Melange is free on iPhone, for California students and recent grads, and people they invite. Find people whose work fits
         yours, and make something together.
       </p>
       <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">

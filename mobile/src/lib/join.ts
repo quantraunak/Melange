@@ -1,0 +1,245 @@
+import { supabase } from "./supabase";
+import { SITE_URL } from "./share";
+
+/**
+ * Who can join, usernames, invites and finishing a profile
+ * (32_who_can_join.sql).
+ */
+
+export const JOIN_NEEDS_UPDATE =
+  "This needs the latest database update (32_who_can_join.sql).";
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : "Something went wrong. Try again.";
+}
+
+function isMissing(message: string): boolean {
+  return /(join_check|suggest_handle|handle_available|create_invite|cancel_invite|invite_preview|complete_profile|agree_to_rules|personal_invites|school_domains|profile_completed_at)/i.test(message) &&
+    /(does not exist|schema cache|could not find)/i.test(message);
+}
+
+function clean(message: string): string {
+  return isMissing(message) ? JOIN_NEEDS_UPDATE : message;
+}
+
+export type JoinCheck =
+  | { ok: true; how: "student" | "alumni" | "invite"; school?: string }
+  | { ok: false; message: string };
+
+/** Asked before creating an account, so a refusal is a sentence, not an error code. */
+export async function joinCheck(email: string, invite?: string | null): Promise<JoinCheck> {
+  try {
+    const { data, error } = await supabase.rpc("join_check", { p_email: email, p_token: invite || null });
+    // Before 32_who_can_join.sql there's no rule to check: the old open sign-up.
+    if (error && isMissing(error.message)) return { ok: true, how: "invite" };
+    if (error) return { ok: false, message: clean(error.message) };
+    return data as JoinCheck;
+  } catch (err) {
+    return { ok: false, message: errMsg(err) };
+  }
+}
+
+export const HANDLE_RE = /^[a-z0-9._]{3,20}$/;
+
+/** Lowercase, no @, only allowed characters. What the field shows as you type. */
+export function tidyHandle(raw: string): string {
+  return raw.toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "").slice(0, 20);
+}
+
+/** First name + last initial, the way the server suggests it. Offline fallback. */
+export function localHandle(name: string): string {
+  const words = name.toLowerCase().trim().split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, ""));
+  const first = (words[0] || "").slice(0, 15);
+  const last = words.length > 1 ? (words[words.length - 1] || "").slice(0, 1) : "";
+  const h = last ? `${first}.${last}` : first;
+  return h.length >= 3 ? h : `${h}_`.padEnd(3, "_");
+}
+
+export async function suggestHandle(name: string): Promise<string> {
+  try {
+    const { data, error } = await supabase.rpc("suggest_handle", { p_name: name });
+    if (!error && typeof data === "string") return data;
+  } catch {
+    // fall through
+  }
+  return localHandle(name);
+}
+
+/** null when we couldn't find out. */
+export async function handleAvailable(handle: string): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase.rpc("handle_available", { p_handle: handle });
+    if (error) return null;
+    return data === true;
+  } catch {
+    return null;
+  }
+}
+
+/** What's still missing; empty means the profile is now complete. */
+export async function completeProfile(): Promise<{ missing: string[]; error: string | null }> {
+  try {
+    const { data, error } = await supabase.rpc("complete_profile");
+    if (error) return { missing: [], error: clean(error.message) };
+    return { missing: (data as string[]) ?? [], error: null };
+  } catch (err) {
+    return { missing: [], error: errMsg(err) };
+  }
+}
+
+export async function agreeToRules(): Promise<string | null> {
+  try {
+    const { error } = await supabase.rpc("agree_to_rules");
+    return error ? clean(error.message) : null;
+  } catch (err) {
+    return errMsg(err);
+  }
+}
+
+// ------------------------------------------------------------
+// Invites
+// ------------------------------------------------------------
+export type Invite = {
+  id: string;
+  token: string;
+  email: string | null;
+  badge: string;
+  post_id: string | null;
+  created_at: string;
+  expires_at: string;
+  canceled_at: string | null;
+  used_by: string | null;
+  used_at: string | null;
+};
+
+export type InviteStatus = "open" | "used" | "canceled" | "expired";
+
+export function inviteStatus(i: Invite): InviteStatus {
+  if (i.used_at) return "used";
+  if (i.canceled_at) return "canceled";
+  if (Date.parse(i.expires_at) <= Date.now()) return "expired";
+  return "open";
+}
+
+export function inviteUrl(token: string): string {
+  return `${SITE_URL}/i/${token}`;
+}
+
+/** The message that goes with an invite. */
+export function inviteMessage(token: string, forEmail: boolean): string {
+  return [
+    "I'm inviting you to Melange, where California creatives find people to make things with ✨",
+    forEmail
+      ? "Sign up with this email address (or your school email if you're a student)."
+      : "This link works once and for 7 days.",
+    inviteUrl(token),
+  ].join("\n\n");
+}
+
+/** email null makes a one-time link to text. */
+export async function createInvite(
+  email: string | null,
+  postId?: string | null
+): Promise<{ data: Invite | null; error: string | null }> {
+  try {
+    const { data, error } = await supabase.rpc("create_invite", { p_email: email, p_post: postId ?? null });
+    if (error) return { data: null, error: clean(error.message) };
+    return { data: data as Invite, error: null };
+  } catch (err) {
+    return { data: null, error: errMsg(err) };
+  }
+}
+
+export async function getMyInvites(userId: string): Promise<{ data: Invite[]; error: string | null }> {
+  try {
+    const { data, error } = await supabase
+      .from("personal_invites")
+      .select("*")
+      .eq("inviter_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) return { data: [], error: clean(error.message) };
+    return { data: (data || []) as Invite[], error: null };
+  } catch (err) {
+    return { data: [], error: errMsg(err) };
+  }
+}
+
+export async function cancelInvite(id: string): Promise<string | null> {
+  try {
+    const { error } = await supabase.rpc("cancel_invite", { p_id: id });
+    return error ? clean(error.message) : null;
+  } catch (err) {
+    return errMsg(err);
+  }
+}
+
+/** A pasted link or code, reduced to the code. */
+export function inviteCodeFrom(raw: string): string {
+  const s = raw.trim();
+  const m = /\/i\/([A-Za-z0-9]+)/.exec(s);
+  return (m ? m[1] : s).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+}
+
+// ------------------------------------------------------------
+// Badges
+// ------------------------------------------------------------
+export type BadgeFields = {
+  badge?: string | null;
+  school?: string | null;
+  grad_year?: number | null;
+};
+
+/**
+ * "Verified UCLA student", "UCLA alum, 2026", "Invited by Amy",
+ * "Melange consultant", "Invited by Melange". A student stays an alum for
+ * two years after their graduation year; after that, no school line.
+ */
+export function badgeLine(p: BadgeFields, inviterFirstName?: string | null, now = new Date()): string | null {
+  const year = now.getFullYear();
+  switch (p.badge) {
+    case "student":
+    case "alum": {
+      if (!p.school) return null;
+      const grad = p.grad_year ?? null;
+      if (p.badge === "student" && (!grad || grad >= year)) return `Verified ${p.school} student`;
+      if (grad && year > grad + 2) return null;
+      return grad ? `${p.school} alum, ${grad}` : `${p.school} alum`;
+    }
+    case "consultant":
+      return "Melange consultant";
+    case "melange":
+      return "Invited by Melange";
+    case "invited":
+      return inviterFirstName ? `Invited by ${inviterFirstName}` : null;
+    default:
+      return null;
+  }
+}
+
+// ------------------------------------------------------------
+// School
+// ------------------------------------------------------------
+/** Every school name on the list, A to Z, for the picker. */
+export async function getSchoolNames(): Promise<string[]> {
+  try {
+    const { data, error } = await supabase.from("school_domains").select("school");
+    if (error || !data) return [];
+    return [...new Set(data.map((r) => r.school as string))].sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+export async function setSchool(school: string, graduated: boolean, gradYear: number | null): Promise<string | null> {
+  try {
+    const { error } = await supabase.rpc("set_school", {
+      p_school: school,
+      p_graduated: graduated,
+      p_grad_year: gradYear,
+    });
+    return error ? clean(error.message) : null;
+  } catch (err) {
+    return errMsg(err);
+  }
+}

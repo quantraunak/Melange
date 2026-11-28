@@ -213,3 +213,12 @@ export const getCurrentTheme = cache(async (): Promise<WeeklyTheme | null> => {
   const t = data as WeeklyTheme;
   return { ...t, posts: Number(t.posts ?? 0) };
 });
+
+export type InvitePreview = { valid: boolean; for_email: boolean; from: string; post_id: string | null };
+
+/** What an invite link may say about itself (32_who_can_join.sql). null: no such code, or no update yet. */
+export const getInvitePreview = cache(async (token: string): Promise<InvitePreview | null> => {
+  const { data, error } = await anonClient().rpc("invite_preview", { p_token: token });
+  if (error) return null;
+  return (data as InvitePreview | null) ?? null;
+});

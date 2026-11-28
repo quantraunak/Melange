@@ -18,6 +18,7 @@ import { payLabel, projectDates, projectPlace, projectRoles, type PostWithCreato
 import { sized } from "@/lib/imageUrl";
 import { usePressScale } from "@/lib/usePressScale";
 import { sceneLabel, type ScenePerson } from "@/lib/scenes";
+import { categoryLabel, roleFromMakes } from "@/lib/categories";
 import { Avatar } from "./Avatar";
 import { FOUNDING_MARK } from "./IdentityLine";
 import { Chip, ChipRow } from "./ui/Chip";
@@ -36,7 +37,11 @@ export type SwipeDir = "left" | "right";
  * on with people from your scene, drawn on the same plate so Discover never
  * stops at "all caught up" while there's someone left to meet.
  */
-export type DeckCard = PostWithCreator & { isPerson?: boolean };
+export type DeckCard = PostWithCreator & {
+  isPerson?: boolean;
+  /** A person card: who they're looking for, as words. */
+  personSeeks?: string[];
+};
 
 /** A person, shaped as a card: their photos above, name and what they do on the plate. */
 export function personCard(p: ScenePerson): DeckCard {
@@ -45,7 +50,7 @@ export function personCard(p: ScenePerson): DeckCard {
     owner_id: p.user_id,
     title: p.name,
     description: p.bio,
-    looking_for: p.role && p.role !== "other" ? [p.role] : null,
+    looking_for: null,
     location: sceneLabel(p.scene),
     compensation: null,
     media_urls: p.portfolio_urls,
@@ -54,10 +59,12 @@ export function personCard(p: ScenePerson): DeckCard {
     creator: {
       user_id: p.user_id,
       name: p.name,
-      role: p.role,
+      // What they make goes on top; who they want goes on its own line.
+      role: p.makes.length ? roleFromMakes(p.makes, p.makes_other) : p.role,
       avatar_url: p.avatar_url,
       founding: p.founding,
     },
+    personSeeks: p.seeks.map((s) => categoryLabel(s, p.seeks_other)),
     isPerson: true,
   };
 }
@@ -158,7 +165,7 @@ function Plate({
   // line under the title. As chips on top, people read the roles they were
   // looking for as the poster's own job.
   const ownRole = post.creator.role && post.creator.role !== "other" ? post.creator.role : null;
-  const lookingFor = post.isPerson ? [] : roles;
+  const lookingFor = post.isPerson ? post.personSeeks ?? [] : roles;
   const press = usePressScale("card", { haptic: false });
   const interactive = !!onLike;
 

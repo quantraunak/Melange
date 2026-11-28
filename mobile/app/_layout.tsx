@@ -15,7 +15,7 @@ import {
 
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { MatchesProvider } from "@/lib/matches";
-import { isFreshSignup } from "@/lib/onboarding";
+import { SetupProvider, useSetup } from "@/lib/setup";
 import { HeartBanner } from "@/components/HeartBanner";
 import * as Notifications from "expo-notifications";
 import { colors } from "@/lib/theme";
@@ -24,6 +24,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate({ fontsReady }: { fontsReady: boolean }) {
   const { session, loading } = useAuth();
+  const { state: setup } = useSetup();
   const segments = useSegments();
   const router = useRouter();
 
@@ -35,22 +36,27 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     SplashScreen.hideAsync().catch(() => {});
 
     const inAuth = segments[0] === "(auth)";
+    const inSetup = segments[0] === "onboarding";
     if (!session) {
       if (!inAuth) router.replace("/(auth)/welcome");
       return;
     }
-    // Signing up is the whole way in now (24_open_doors_and_posting.sql makes
-    // every account a member), so there is no gate to wait on: a session goes
-    // straight to the app — by way of the optional photos step when this
-    // session began with a signup.
-    if (inAuth) router.replace(isFreshSignup() ? "/onboarding/photos" : "/(tabs)/connect");
-  }, [loading, fontsReady, session, segments, router]);
+    // Nothing opens until the profile is finished (32_who_can_join.sql).
+    if (setup === "unknown") return;
+    if (setup === "needed") {
+      if (!inSetup) router.replace("/onboarding/profile");
+      return;
+    }
+    // Just finished setting up: the Ideas page first. Signed in: Discover.
+    if (inSetup) router.replace("/ideas");
+    else if (inAuth) router.replace("/(tabs)/connect");
+  }, [loading, fontsReady, session, segments, router, setup]);
 
   // Tapping a push opens what it is about. Before this every push just
   // opened the app wherever it was.
   const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (!session || loading || !fontsReady || !lastResponse) return;
+    if (!session || loading || !fontsReady || !lastResponse || setup !== "done") return;
     const d = (lastResponse.notification.request.content.data ?? {}) as Record<string, unknown>;
     const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : null);
     const matchId = str("matchId");
@@ -71,14 +77,17 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     }
     // Once per response: clear it so a re-render doesn't open it again.
     Notifications.clearLastNotificationResponseAsync?.().catch(() => {});
-  }, [lastResponse, session, loading, fontsReady, router]);
+  }, [lastResponse, session, loading, fontsReady, router, setup]);
 
   return (
     <MatchesProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="onboarding/photos" options={{ gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="onboarding/profile" options={{ gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="ideas" options={{ presentation: "card", animation: "slide_from_right" }} />
+        <Stack.Screen name="invite/index" options={{ presentation: "modal" }} />
+        <Stack.Screen name="account/invites" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="chat/[matchId]" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="post/new" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="post/edit/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
@@ -119,7 +128,9 @@ export default function RootLayout() {
             screens put a white scrim under the status bar instead. */}
         <StatusBar style="dark" />
         <AuthProvider>
-          <Gate fontsReady={fontsReady} />
+          <SetupProvider>
+            <Gate fontsReady={fontsReady} />
+          </SetupProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

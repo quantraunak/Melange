@@ -6,7 +6,6 @@ import { ChevronRight } from "lucide-react-native";
 
 import { NightCard } from "@/components/NightCard";
 import { ScreenTitle } from "@/components/ScreenTitle";
-import { Button } from "@/components/ui/Button";
 import { Chip, ChipRow } from "@/components/ui/Chip";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -155,12 +154,10 @@ export default function NightsScreen() {
           </View>
         ) : nights.length === 0 ? (
           <View style={styles.empty}>
-            {/* One action. "See every scene" was a second one, and the All
-                chip right above already does it. */}
+            {/* No second "Post an event" here: the one at the top right is it. */}
             <Text style={styles.emptyBody}>
-              Nothing posted yet. Got a show or a performance coming up? Post it here.
+              Nothing posted yet. Got a show or a performance coming up? Tap Post an event at the top.
             </Text>
-            <Button title="Post an event" variant="primary" onPress={() => router.push("/event/new")} />
           </View>
         ) : (
           <View style={{ gap: spacing.lg }}>

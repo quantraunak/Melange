@@ -6,7 +6,7 @@
 export const SCENES = [
   { id: "sd", label: "San Diego", place: "San Diego", live: true },
   { id: "la", label: "LA", place: "Los Angeles", live: true },
-  { id: "sf", label: "SF", place: "San Francisco", live: true },
+  { id: "sf", label: "Bay Area", place: "the Bay Area", live: true },
   { id: "other_ca", label: "Other California", place: "California", live: true },
   { id: "remote", label: "Remote", place: "Remote", live: true },
 ] as const;

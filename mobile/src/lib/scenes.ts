@@ -16,7 +16,7 @@ export type Scene = "sd" | "la" | "sf" | "other_ca" | "remote";
 export const SCENES: { id: Scene; label: string }[] = [
   { id: "sd", label: "San Diego" },
   { id: "la", label: "LA" },
-  { id: "sf", label: "SF" },
+  { id: "sf", label: "Bay Area" },
   { id: "other_ca", label: "Other California" },
   { id: "remote", label: "Remote" },
 ];
@@ -108,6 +108,13 @@ export type ScenePerson = {
   founding: boolean;
   scene: string | null;
   handle: string | null;
+  /** 32_who_can_join.sql; empty on a database without it. */
+  makes: string[];
+  makes_other: string | null;
+  seeks: string[];
+  seeks_other: string | null;
+  school: string | null;
+  badge: string | null;
 };
 
 /**
@@ -140,19 +147,23 @@ export async function getDiscoverPeople(
       ...(blocked.data ?? []).map((b) => b.blocked_id as string),
     ]);
 
-    let q = supabase
-      .from("profiles")
-      .select("user_id,name,role,bio,avatar_url,portfolio_urls,founding,scene,handle")
-      .not("member_since", "is", null)
-      .not("portfolio_urls", "is", null)
-      .neq("portfolio_urls", "{}")
-      .neq("user_id", userId);
-    const { data, error } = await q
-      .order("member_since", { ascending: false })
-      .limit(limit + skip.size);
+    const base = "user_id,name,role,bio,avatar_url,portfolio_urls,founding,scene,handle";
+    const query = (cols: string) =>
+      supabase
+        .from("profiles")
+        .select(cols)
+        .not("member_since", "is", null)
+        .not("portfolio_urls", "is", null)
+        .neq("portfolio_urls", "{}")
+        .neq("user_id", userId)
+        .order("member_since", { ascending: false })
+        .limit(limit + skip.size);
+    let { data, error } = await query(`${base},makes,makes_other,seeks,seeks_other,school,badge`);
+    // A database without 32_who_can_join.sql: the old columns.
+    if (error && /(makes|seeks|school|badge)/i.test(error.message)) ({ data, error } = await query(base));
     if (error) return { data: [], error: error.message };
 
-    const candidates = ((data ?? []) as Record<string, unknown>[])
+    const candidates = ((data ?? []) as unknown as Record<string, unknown>[])
       .map((p) => ({
         user_id: p.user_id as string,
         name: (p.name as string) || "Someone",
@@ -163,6 +174,12 @@ export async function getDiscoverPeople(
         founding: p.founding === true,
         scene: (p.scene as string | null) ?? null,
         handle: (p.handle as string | null) ?? null,
+        makes: Array.isArray(p.makes) ? (p.makes as string[]) : [],
+        makes_other: (p.makes_other as string | null) ?? null,
+        seeks: Array.isArray(p.seeks) ? (p.seeks as string[]) : [],
+        seeks_other: (p.seeks_other as string | null) ?? null,
+        school: (p.school as string | null) ?? null,
+        badge: (p.badge as string | null) ?? null,
       }))
       .filter((p) => !skip.has(p.user_id) && p.portfolio_urls.length > 0)
       // Stable: within each group the newest members stay first.
