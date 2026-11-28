@@ -6,7 +6,7 @@ import { X } from "lucide-react-native";
 
 import { ProjectForm } from "@/components/ProjectForm";
 import { Button } from "@/components/ui/Button";
-import { colors, spacing, typography } from "@/lib/theme";
+import { colors, fonts, spacing, typography } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { trackEvent } from "@/lib/analytics";
 import { createPost, getProfile, profileGate, type Profile } from "@/lib/db";
@@ -36,7 +36,9 @@ export default function NewProjectsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["bottom"]}>
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-        <View style={{ width: 24 }} />
+        <Pressable hitSlop={12} onPress={() => router.push("/ideas")} accessibilityLabel="Project ideas">
+          <Text style={styles.ideas}>Ideas</Text>
+        </Pressable>
         <Text style={styles.headerTitle}>Post a project</Text>
         <Pressable hitSlop={12} onPress={() => router.back()} accessibilityLabel="Close">
           <X size={22} color={colors.text} />
@@ -101,6 +103,7 @@ export default function NewProjectsScreen() {
 }
 
 const styles = StyleSheet.create({
+  ideas: { ...typography.caption, fontFamily: fonts.semibold, color: colors.brandText },
   safe: { flex: 1, backgroundColor: colors.surface },
   centre: {
     flex: 1,

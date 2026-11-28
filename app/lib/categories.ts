@@ -73,3 +73,43 @@ export function categoryLabel(id: string, other?: string | null): string {
 export function roleFromMakes(makes: string[], other?: string | null): string {
   return shortList(makes.slice(0, 2), other) || "other";
 }
+
+/** Older posts and profiles name a specific role; this is its category. */
+const ROLE_TO_CATEGORY: Record<string, CategoryId> = {
+  photographer: "photo",
+  "photo editor": "photo",
+  model: "modeling",
+  stylist: "styling",
+  mua: "styling",
+  hair: "styling",
+  "makeup artist": "styling",
+  "costume designer": "styling",
+  videographer: "film",
+  director: "film",
+  dp: "film",
+  editor: "film",
+  animator: "film",
+  producer: "film",
+  actor: "acting",
+  musician: "music",
+  singer: "music",
+  rapper: "music",
+  dj: "music",
+  dancer: "dance",
+  choreographer: "dance",
+  designer: "design",
+  "set designer": "design",
+  illustrator: "art",
+  painter: "art",
+  writer: "writing",
+  poet: "writing",
+};
+
+/** A category id, an old role name, or a category's label or short name, as a category. */
+export function toCategory(value: string): CategoryId {
+  const v = value.trim().toLowerCase();
+  if (isCategory(v)) return v;
+  const byName = CATEGORIES.find((c) => c.label.toLowerCase() === v || c.short.toLowerCase() === v);
+  if (byName) return byName.id;
+  return ROLE_TO_CATEGORY[v] ?? "other";
+}

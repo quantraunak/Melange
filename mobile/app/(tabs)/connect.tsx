@@ -4,7 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue, withSpring } from "react-native-reanimated";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { Plus, Search, X } from "lucide-react-native";
+import { Lightbulb, Plus } from "lucide-react-native";
+import { DiscoverFilters, NO_FILTERS, passes, useDiscoverPrefs, type OwnerInfo } from "@/components/DiscoverFilters";
+import { toCategory } from "@/lib/categories";
+import { supabase } from "@/lib/supabase";
 
 import { MatchCelebration } from "@/components/MatchCelebration";
 import {
@@ -16,7 +19,6 @@ import {
 } from "@/components/SwipeCard";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Glass } from "@/components/ui/Glass";
-import { Input } from "@/components/ui/Input";
 
 import { FirstPostNudge, useHasPosted } from "@/components/FirstPostNudge";
 import { PushPrimer } from "@/components/PushPrimer";
@@ -95,8 +97,9 @@ export default function DiscoverScreen() {
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [prefs, setPrefs] = useDiscoverPrefs(userId);
+  /** Project owners' school and badge, for the school filters. */
+  const [owners, setOwners] = useState<Record<string, OwnerInfo>>({});
   const [swiping, setSwiping] = useState(false);
   const [pendingButtonSwipe, setPendingButtonSwipe] = useState<SwipeDir | null>(null);
   const [celebration, setCelebration] = useState<
@@ -171,7 +174,7 @@ export default function DiscoverScreen() {
 
   useEffect(() => {
     setIndex(0);
-  }, [search]);
+  }, [prefs]);
 
   /**
    * "See earlier posts again": once the deck is empty, the same projects from
@@ -202,20 +205,36 @@ export default function DiscoverScreen() {
     [replay, posts, people]
   );
 
+  // Owners' school and badge, read once per batch of projects.
+  useEffect(() => {
+    const ids = [...new Set(posts.map((p) => p.owner_id))].filter((id) => !(id in owners));
+    if (!ids.length) return;
+    supabase
+      .from("profiles")
+      .select("user_id, school, badge")
+      .in("user_id", ids)
+      .then(({ data }) => {
+        if (!data) return;
+        setOwners((o) => {
+          const next = { ...o };
+          // Everyone asked about gets an entry, found or not, so this never re-asks.
+          for (const id of ids) next[id] = next[id] ?? { school: null, badge: null };
+          for (const r of data) next[r.user_id as string] = { school: (r.school as string | null) ?? null, badge: (r.badge as string | null) ?? null };
+          return next;
+        });
+      });
+  }, [posts, owners]);
+
+  const filtering = prefs.cats.length > 0 || prefs.schools.length > 0 || prefs.mySchoolOnly || prefs.verifiedOnly;
   const filtered = useMemo(() => {
-    if (!search.trim()) return deck;
-    const q = search.toLowerCase();
-    return deck.filter(
-      (p) =>
-        p.title.toLowerCase().includes(q) ||
-        (p.description?.toLowerCase().includes(q) ?? false) ||
-        (p.location?.toLowerCase().includes(q) ?? false) ||
-        (p.compensation?.toLowerCase().includes(q) ?? false) ||
-        projectRoles(p).some((r) => r.toLowerCase().includes(q)) ||
-        p.creator.name.toLowerCase().includes(q) ||
-        (p.creator.role?.toLowerCase().includes(q) ?? false)
+    if (!filtering) return deck;
+    const mySchool = myProfile?.school ?? null;
+    return deck.filter((p) =>
+      p.isPerson
+        ? passes(prefs, p.personMakes ?? [], { school: p.ownerSchool ?? null, badge: p.ownerBadge ?? null }, mySchool)
+        : passes(prefs, projectRoles(p).map(toCategory), owners[p.owner_id], mySchool)
     );
-  }, [deck, search]);
+  }, [deck, prefs, filtering, owners, myProfile]);
 
   const current = filtered[index];
 
@@ -423,18 +442,18 @@ export default function DiscoverScreen() {
 
       {/* The deck fills the screen; everything else floats on top of it. */}
       <View style={styles.deck}>
-        {loading || (!current && !peopleReady && !search) ? (
+        {loading || (!current && !peopleReady && !filtering) ? (
           <View style={styles.centered}>
             <Text style={styles.emptyTitle}>Loading…</Text>
           </View>
         ) : !current ? (
           <View style={[styles.centered, { paddingBottom: barTop + GUTTER }]}>
             <View style={styles.empty}>
-              {search ? (
+              {filtering ? (
                 <>
-                  <Text style={styles.emptyTitle}>No projects match that.</Text>
-                  <Pressable onPress={() => setSearch("")}>
-                    <Text style={styles.emptyLink}>Clear filter</Text>
+                  <Text style={styles.emptyTitle}>Nobody matches those filters yet.</Text>
+                  <Pressable onPress={() => setPrefs(NO_FILTERS)}>
+                    <Text style={styles.emptyLink}>Clear filters</Text>
                   </Pressable>
                 </>
               ) : catalogueSize && catalogueSize > 0 ? (
@@ -444,7 +463,7 @@ export default function DiscoverScreen() {
                   {checkBackLater ? null : (
                     <>
                       <Pressable onPress={seeEarlierPosts} style={styles.emptyCta} accessibilityRole="button">
-                        <Text style={styles.emptyCtaText}>See earlier posts again</Text>
+                        <Text style={styles.emptyCtaText}>See everyone again</Text>
                       </Pressable>
                       <Pressable onPress={() => setCheckBackLater(true)} accessibilityRole="button">
                         <Text style={styles.emptyLink}>Check back later</Text>
@@ -508,47 +527,13 @@ export default function DiscoverScreen() {
       {/* Floating controls: search and post, top right. Sit below the image
           segments so the two bands never overlap. */}
       <View style={[styles.topControls, { top: topInset + 26 }]} pointerEvents="box-none">
-        {searchOpen ? (
-          <Glass variant="strong" radius={radii.pill} elevated style={styles.searchWrap}>
-            <Input
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Role, city, title…"
-              autoFocus
-              autoCapitalize="none"
-              leading={<Search size={16} color={colors.iconFaint} />}
-              trailing={
-                <Pressable
-                  hitSlop={8}
-                  onPress={() => {
-                    setSearch("");
-                    setSearchOpen(false);
-                  }}
-                >
-                  <X size={16} color={colors.iconFaint} />
-                </Pressable>
-              }
-              containerStyle={styles.searchInput}
-            />
-          </Glass>
-        ) : (
-          <>
-            <GlassButton
-              accessibilityLabel="Filter projects"
-              onPress={() => setSearchOpen(true)}
-              size={44}
-            >
-              <Search size={18} color={colors.text} strokeWidth={1.75} />
-            </GlassButton>
-            <GlassButton
-              accessibilityLabel="Post a project"
-              onPress={() => router.push("/post/new")}
-              size={44}
-            >
-              <Plus size={20} color={colors.brand} strokeWidth={1.75} />
-            </GlassButton>
-          </>
-        )}
+        <DiscoverFilters prefs={prefs} onChange={setPrefs} mySchool={myProfile?.school ?? null} />
+        <GlassButton accessibilityLabel="Project ideas" onPress={() => router.push("/ideas")} size={44}>
+          <Lightbulb size={18} color={colors.text} strokeWidth={1.75} />
+        </GlassButton>
+        <GlassButton accessibilityLabel="Post a project" onPress={() => router.push("/post/new")} size={44}>
+          <Plus size={20} color={colors.brand} strokeWidth={1.75} />
+        </GlassButton>
       </View>
 
       <View style={[styles.errorSlot, { top: topInset + 76 }]} pointerEvents="box-none">
@@ -593,6 +578,7 @@ export default function DiscoverScreen() {
           // people who never post still get asked.
           <FirstPostNudge
             posted={posted}
+            userId={userId}
             top={topInset + 78}
             after={
               <View style={[styles.gateSlot, { top: topInset + 78 }]} pointerEvents="box-none">
