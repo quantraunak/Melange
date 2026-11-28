@@ -20,7 +20,12 @@ import { Field } from "@/components/ui/Field";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { colors, fonts, radii, typography } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
-import { getProfile, ROLES, updateProfile, VIBE_PRESETS } from "@/lib/db";
+import { getProfile, updateProfile, uploadFile, VIBE_PRESETS } from "@/lib/db";
+import * as ImagePicker from "expo-image-picker";
+import { Avatar } from "@/components/Avatar";
+import { CategoryPicker } from "@/components/CategoryPicker";
+import { roleFromMakes } from "@/lib/categories";
+import { setSchool } from "@/lib/join";
 import { trackEvent } from "@/lib/analytics";
 import { normalizeSocialUrl } from "@/lib/reviews";
 import { supabase } from "@/lib/supabase";
@@ -59,8 +64,19 @@ export default function EditProfileScreen() {
   const [saved, setSaved] = useState<{ handle: string; scene: Scene | null }>({ handle: "", scene: null });
   const [scene, setSceneChoice] = useState<Scene | null>(null);
   const [vibes, setVibes] = useState<string[]>([]);
-  /** "Other" tapped, or a role that isn't in the list: show the box to type it. */
-  const [otherOpen, setOtherOpen] = useState(false);
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [makes, setMakes] = useState<string[]>([]);
+  const [makesOther, setMakesOther] = useState("");
+  const [seeks, setSeeks] = useState<string[]>([]);
+  const [seeksOther, setSeeksOther] = useState("");
+  const [grows, setGrows] = useState<string[]>([]);
+  const [growsOther, setGrowsOther] = useState("");
+  const [hasSchool, setHasSchool] = useState(false);
+  const [graduated, setGraduated] = useState(false);
+  const [school, setSchoolName] = useState("");
+  const [gradYear, setGradYear] = useState("");
+  const [savedSchool, setSavedSchool] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -81,8 +97,18 @@ export default function EditProfileScreen() {
         reel: data.reel_url || "",
         handle: data.handle || "",
       });
-      // A role that isn't one of the chips is a typed one: open its box.
-      setOtherOpen(!!data.role && data.role !== "other" && !(ROLES as readonly string[]).includes(data.role));
+      setAvatar(data.avatar_url);
+      setMakes(data.makes ?? []);
+      setMakesOther(data.makes_other ?? "");
+      setSeeks(data.seeks ?? []);
+      setSeeksOther(data.seeks_other ?? "");
+      setGrows(data.grows ?? []);
+      setGrowsOther(data.grows_other ?? "");
+      setHasSchool(data.badge === "student" || data.badge === "alum");
+      setGraduated(data.badge === "alum");
+      setSchoolName(data.school ?? "");
+      setGradYear(data.grad_year ? String(data.grad_year) : "");
+      setSavedSchool(`${data.school ?? ""}|${data.badge}|${data.grad_year ?? ""}`);
       const sc = isScene(data.scene) ? data.scene : null;
       setSceneChoice(sc);
       setSaved({ handle: data.handle || "", scene: sc });
@@ -98,10 +124,66 @@ export default function EditProfileScreen() {
     load();
   }, [load]);
 
+  const pickAvatar = async () => {
+    if (!userId || avatarBusy) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError("Allow photo access in Settings to change your photo.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    setAvatarBusy(true);
+    const asset = result.assets[0];
+    const { url, error: upErr } = await uploadFile(userId, "avatars", asset.uri, asset.mimeType || "image/jpeg");
+    if (upErr || !url) {
+      setAvatarBusy(false);
+      setError(upErr || "That photo didn't upload. Try again.");
+      return;
+    }
+    const { error: saveErr } = await updateProfile(userId, { avatar_url: url });
+    setAvatarBusy(false);
+    if (saveErr) setError(saveErr);
+    else setAvatar(url);
+  };
+
   const onSave = async () => {
     if (!userId) return;
+    // The profile has to stay complete: the same things sign-up asked for.
+    const missing =
+      !form.name.trim() ? "Add your name." :
+      !form.bio.trim() ? "Add a short bio." :
+      !scene ? "Pick where you are." :
+      photos.length < 1 ? "Keep at least one photo besides your profile photo." :
+      !makes.length ? "Pick at least one thing you make." :
+      !seeks.length ? "Pick who you're looking for." :
+      grows.length < 1 || grows.length > 2 ? "Pick 1 or 2 skills you want to build." :
+      (makes.includes("other") && !makesOther.trim()) ||
+      (seeks.includes("other") && !seeksOther.trim()) ||
+      (grows.includes("other") && !growsOther.trim()) ? "Type a few words for Other." :
+      hasSchool && !school.trim() ? "Add your school." :
+      hasSchool && graduated && !/^\d{4}$/.test(gradYear) ? "Add the year you graduated." :
+      null;
+    if (missing) {
+      setError(missing);
+      return;
+    }
     setSaving(true);
     setError(null);
+
+    if (hasSchool && `${school.trim()}|${graduated ? "alum" : "student"}|${gradYear}` !== savedSchool) {
+      const sErr = await setSchool(school.trim(), graduated, gradYear ? Number(gradYear) : null);
+      if (sErr) {
+        setSaving(false);
+        setError(sErr);
+        return;
+      }
+    }
 
     // Handle first: it's the field most likely to be refused ("That handle is
     // taken."), and stopping here leaves nothing half-saved.
@@ -128,7 +210,13 @@ export default function EditProfileScreen() {
     const skillsArr = form.skills.split(",").map((s) => s.trim()).filter(Boolean);
     const { error: err } = await updateProfile(userId, {
       name: form.name.trim(),
-      role: form.role.trim() || undefined,
+      role: roleFromMakes(makes, makesOther),
+      makes,
+      makes_other: makes.includes("other") ? makesOther.trim() : null,
+      seeks,
+      seeks_other: seeks.includes("other") ? seeksOther.trim() : null,
+      grows,
+      grows_other: grows.includes("other") ? growsOther.trim() : null,
       bio: form.bio.trim() || undefined,
       skills: skillsArr.length ? skillsArr : undefined,
       vibes: vibes.length ? vibes : [],
@@ -172,11 +260,16 @@ export default function EditProfileScreen() {
           <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
             <ErrorBanner message={error} />
 
+            <Pressable onPress={pickAvatar} style={styles.avatarRow} accessibilityRole="button">
+              <Avatar creator={{ name: form.name || "You", avatar_url: avatar }} size="lg" />
+              <Text style={styles.avatarText}>{avatarBusy ? "Uploading…" : "Change profile photo"}</Text>
+            </Pressable>
+
             <Field label="Name">
               <Input value={form.name} onChangeText={(t) => setForm({ ...form, name: t })} />
             </Field>
 
-            <Field label="Handle" hint="Your public page: melange-psi.vercel.app/@handle. Letters, numbers, dots and underscores.">
+            <Field label="Handle" hint="3 to 20 letters, numbers, periods or underscores. You can change it once every 30 days.">
               <Input
                 value={form.handle}
                 onChangeText={(t) => setForm({ ...form, handle: t })}
@@ -195,40 +288,30 @@ export default function EditProfileScreen() {
               />
             </Field>
 
-            <Field label="What you do" hint="Pick one, or type your own.">
-              <ChipRow>
-                {ROLES.filter((r) => r !== "Other").map((r) => (
-                  <Chip
-                    key={r}
-                    label={r}
-                    size="sm"
-                    selected={!otherOpen && form.role === r}
-                    onPress={() => {
-                      setOtherOpen(false);
-                      setForm({ ...form, role: form.role === r ? "" : r });
-                    }}
-                  />
-                ))}
-                <Chip
-                  label="Other"
-                  size="sm"
-                  selected={otherOpen}
-                  onPress={() => {
-                    // Opening or closing the box clears the role, so a typed role
-                    // never saves while no chip shows it.
-                    setForm({ ...form, role: "" });
-                    setOtherOpen(!otherOpen);
-                  }}
-                />
-              </ChipRow>
-              {otherOpen ? (
+            {hasSchool ? (
+              <Field label="School">
+                <ChipRow>
+                  <Chip label="Current student" size="sm" selected={graduated === false} onPress={() => setGraduated(false)} />
+                  <Chip label="Graduate" size="sm" selected={graduated === true} onPress={() => setGraduated(true)} />
+                </ChipRow>
+                <Input value={school} onChangeText={setSchoolName} placeholder="Your school" />
                 <Input
-                  value={form.role}
-                  onChangeText={(t) => setForm({ ...form, role: t })}
-                  placeholder="Type what you do, e.g. Tattoo artist"
-                  autoFocus
+                  value={gradYear}
+                  onChangeText={(t) => setGradYear(t.replace(/\D/g, "").slice(0, 4))}
+                  placeholder={graduated ? "Year you graduated" : "Graduation year (optional)"}
+                  keyboardType="number-pad"
                 />
-              ) : null}
+              </Field>
+            ) : null}
+
+            <Field label="I make">
+              <CategoryPicker value={makes} onChange={setMakes} other={makesOther} onOtherChange={setMakesOther} />
+            </Field>
+            <Field label="I'm looking for">
+              <CategoryPicker value={seeks} onChange={setSeeks} other={seeksOther} onOtherChange={setSeeksOther} />
+            </Field>
+            <Field label="Skills I want to build" hint="What skills do you want to build for your portfolio? Pick 1 or 2.">
+              <CategoryPicker value={grows} onChange={setGrows} other={growsOther} onOtherChange={setGrowsOther} max={2} />
             </Field>
 
             <Field label="Reel or portfolio link" hint="Instagram, Vimeo, your site. People look here first.">
@@ -316,6 +399,8 @@ export default function EditProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  avatarRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  avatarText: { ...typography.body, fontFamily: fonts.semibold, color: colors.brandText },
   safe: { flex: 1, backgroundColor: colors.surface },
   header: {
     flexDirection: "row",

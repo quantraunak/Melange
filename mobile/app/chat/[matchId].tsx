@@ -33,6 +33,7 @@ import { trackEvent } from "@/lib/analytics";
 import { supabase } from "@/lib/supabase";
 import * as Haptics from "expo-haptics";
 import { addProjectMember, projectsWithMember } from "@/lib/projects";
+import { MODELING_TIP, SAFETY_TIP } from "@/lib/conduct";
 import {
   getMessageHearts,
   getPeerReadAt,
@@ -70,6 +71,28 @@ export default function ChatScreen() {
   }, [match, matchesLoading, retriedNotFound, refreshMatches]);
 
   const listRef = useRef<FlatList<Message>>(null);
+
+  // Safety tips at the top of every chat. When either of you makes or wants
+  // Modeling, the extra one too.
+  const [modeling, setModeling] = useState(false);
+  const tipOtherId = match?.other_user_id;
+  useEffect(() => {
+    if (!userId || !tipOtherId) return;
+    let alive = true;
+    supabase
+      .from("profiles")
+      .select("makes, seeks")
+      .in("user_id", [userId, tipOtherId])
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        setModeling(
+          data.some((p) => [...((p.makes as string[]) ?? []), ...((p.seeks as string[]) ?? [])].includes("modeling"))
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId, tipOtherId]);
 
   // Hearts on messages, live for both people.
   const [hearts, setHearts] = useState<MessageHeart[]>([]);
@@ -450,6 +473,12 @@ export default function ChatScreen() {
             data={messages}
             keyExtractor={(m) => m.id}
             contentContainerStyle={styles.messageList}
+            ListHeaderComponent={
+              <View style={styles.tip}>
+                <Text style={styles.tipText}>{SAFETY_TIP}</Text>
+                {modeling ? <Text style={styles.tipText}>{MODELING_TIP}</Text> : null}
+              </View>
+            }
             ListEmptyComponent={
               <View style={styles.emptyChat}>
                 <Text style={styles.emptyChatTitle}>You matched. Nobody&apos;s written yet.</Text>
@@ -517,6 +546,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   projectBarText: { ...typography.caption, fontFamily: fonts.semibold, color: colors.brandText, flex: 1 },
+  tip: {
+    gap: 4,
+    padding: 10,
+    marginBottom: 8,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceSunken,
+  },
+  tipText: { ...typography.caption, color: colors.textSecondary, textAlign: "center" },
   messageList: { paddingHorizontal: 14, paddingVertical: 12, flexGrow: 1 },
   emptyChat: {
     flex: 1,

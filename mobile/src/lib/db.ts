@@ -221,6 +221,21 @@ export type Profile = {
   handle?: string | null;
   founding?: boolean;
   member_since?: string | null;
+  /** 32_who_can_join.sql. Category ids from src/lib/categories.ts. */
+  makes?: string[] | null;
+  makes_other?: string | null;
+  seeks?: string[] | null;
+  seeks_other?: string | null;
+  grows?: string[] | null;
+  grows_other?: string | null;
+  school?: string | null;
+  grad_year?: number | null;
+  badge?: string | null;
+  invited_by?: string | null;
+  adult_at?: string | null;
+  conduct_at?: string | null;
+  profile_completed_at?: string | null;
+  suspended_at?: string | null;
 };
 
 export const VIBE_PRESETS = [
@@ -265,7 +280,10 @@ export type Gate = { ok: true; line: null } | { ok: false; line: string };
  * than getting anything up. The server-side policies were already lifted by
  * 14_ungate_until_1_4.sql, so this is the only switch.
  */
-export const PROFILE_FLOOR_ON = true;
+// Off again (Part 1, Dec 2026): nobody gets into the app until their profile
+// is complete (onboarding/profile, 32_who_can_join.sql), so a second check
+// at the moment of liking or posting only ever nagged.
+export const PROFILE_FLOOR_ON = false;
 
 export function profileGate(
   profile: Pick<Profile, "role" | "portfolio_urls"> | null,
@@ -1147,6 +1165,13 @@ export async function updateProfile(
     instagram_url?: string | null;
     linkedin_url?: string | null;
     reel_url?: string | null;
+    makes?: string[];
+    makes_other?: string | null;
+    seeks?: string[];
+    seeks_other?: string | null;
+    grows?: string[];
+    grows_other?: string | null;
+    grad_year?: number | null;
   }
 ): Promise<{ error: string | null }> {
   try {

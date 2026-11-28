@@ -67,6 +67,7 @@ import EditPostDialog from "./EditPostDialog";
 import AccountSafetyDialog from "./AccountSafetyDialog";
 import ConnectSwipeCard from "./ConnectSwipeCard";
 import ExploreView from "./ExploreView";
+import ProfileSetup from "./ProfileSetup";
 import Logo from "./Logo";
 import PortfolioLightbox from "./PortfolioLightbox";
 import ProfileReviews from "./ProfileReviews";
@@ -800,6 +801,12 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
     { key: "messages", label: "Messages", badge: unreadCount },
     { key: "profile", label: "Profile" },
   ];
+
+  // Nothing opens until the profile is finished (32_who_can_join.sql). A
+  // database without that update has no such field, and then nobody waits.
+  if (profile && profile.profile_completed_at === null) {
+    return <ProfileSetup profile={profile} onDone={loadProfile} />;
+  }
 
   const messageMatches = matches.filter((m) =>
     messagesSubTab === "messages" ? !!m.last_message : !m.last_message

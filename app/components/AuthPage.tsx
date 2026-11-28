@@ -11,8 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 import MelangeApp from "./MelangeApp";
 import Logo from "./Logo";
@@ -41,13 +39,29 @@ export default function AuthPage() {
     email: "",
     password: "",
     confirmPassword: "",
-    role: "",
-    skills: "",
-    bio: "",
-    currentProject: "",
+    handle: "",
+    gradYear: "",
+    invite: "",
   });
 
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
+  const [conduct, setConduct] = useState(false);
+  const [signupBusy, setSignupBusy] = useState(false);
+
+  // An invite link (/i/CODE) sends people here with ?invite=CODE.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("invite");
+    if (code) {
+      setSignupForm((f) => ({ ...f, invite: code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) }));
+      setActiveTab("signup");
+    }
+  }, []);
+
+  const suggestHandle = async () => {
+    if (signupForm.handle || !signupForm.name.trim()) return;
+    const { data } = await supabase.rpc("suggest_handle", { p_name: signupForm.name.trim() });
+    if (typeof data === "string") setSignupForm((f) => (f.handle ? f : { ...f, handle: data }));
+  };
 
   useEffect(() => {
     supabase.auth
@@ -101,69 +115,63 @@ export default function AuthPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setSignupError(null);
+    const email = signupForm.email.trim().toLowerCase();
+    const handle = signupForm.handle.toLowerCase().replace(/^@+/, "");
 
-    if (signupForm.password !== signupForm.confirmPassword) {
-      setSignupError("Passwords do not match");
-      return;
+    if (!signupForm.name.trim()) return setSignupError("Add your name.");
+    if (signupForm.password.length < 6) return setSignupError("Your password needs at least 6 characters.");
+    if (signupForm.password !== signupForm.confirmPassword) return setSignupError("The passwords don't match.");
+    if (!/^[a-z0-9._]{3,20}$/.test(handle)) {
+      return setSignupError("Pick a username: 3 to 20 letters, numbers, periods or underscores.");
     }
+    if (signupForm.gradYear && !/^\d{4}$/.test(signupForm.gradYear)) return setSignupError("Graduation year looks like 2027.");
+    if (!adult) return setSignupError("Check the box to confirm you're 18 or older.");
+    if (!conduct) return setSignupError("Check the box to agree to the code of conduct.");
 
-    if (!acceptedTerms) {
-      setSignupError("Please accept the Terms and Privacy Policy to continue.");
-      return;
-    }
-
+    setSignupBusy(true);
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: signupForm.email,
-        password: signupForm.password,
-        // The database creates the profile from these (15_profile_on_signup.sql),
-        // which is the only way it gets a name when email confirmation is on.
-        options: { data: { name: signupForm.name, role: signupForm.role || "other" } },
+      // Who can join (32_who_can_join.sql): a college email, or an invite.
+      const { data: check, error: checkErr } = await supabase.rpc("join_check", {
+        p_email: email,
+        p_token: signupForm.invite || null,
       });
+      // Before 32_who_can_join.sql runs there is no join_check, and no rule
+      // to check: sign up the old way rather than turn everyone away.
+      const noRules = !!checkErr && /join_check|could not find|does not exist/i.test(checkErr.message);
+      if (checkErr && !noRules) return setSignupError(checkErr.message);
+      if (!noRules && !check?.ok) return setSignupError(check?.message ?? "You can't sign up with that email.");
+      const { data: free } = await supabase.rpc("handle_available", { p_handle: handle });
+      if (free === false) return setSignupError(`@${handle} is taken. Try another username.`);
 
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: signupForm.password,
+        // The database makes the profile from these.
+        options: {
+          data: {
+            name: signupForm.name.trim(),
+            handle,
+            invite: signupForm.invite || null,
+            grad_year: signupForm.gradYear || null,
+            adult: "true",
+            conduct: "true",
+          },
+        },
+      });
       if (error) {
-        setSignupError(error.message);
+        setSignupError(/database error/i.test(error.message) ? check?.message ?? error.message : error.message);
         return;
       }
-
-      // Email confirmation is on: no session until they click the link.
+      trackEvent("signup_completed", { how: check?.how ?? "" });
+      // Email confirmation: no session until they click the link.
       if (!data.session) {
-        setSignupNotice(
-          `We sent a link to ${signupForm.email}. Click it to confirm your email, then sign in.`
-        );
-        return;
+        setSignupNotice(`We sent a link to ${email}. Click it to confirm your email, then sign in to set up your profile.`);
       }
-
-      const userId = data.user?.id;
-      if (!userId) {
-        setSignupError("Signup succeeded but no user ID returned. Check your email for a confirmation link.");
-        return;
-      }
-
-      const skillsArray = signupForm.skills
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-      const { error: profileErr } = await supabase.from("profiles").upsert({
-        user_id: userId,
-        name: signupForm.name,
-        role: signupForm.role || null,
-        bio: signupForm.bio || null,
-        current_project: signupForm.currentProject || null,
-        skills: skillsArray.length ? skillsArray : null,
-        avatar_url: null,
-      }, { onConflict: "user_id" });
-
-      if (profileErr) {
-        setSignupError(`Profile insert failed: ${profileErr.message}`);
-        return;
-      }
-
-      trackEvent("signup_completed", { user_id: userId });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      setSignupError(`Unexpected error: ${message}`);
+      setSignupError(`Something went wrong: ${message}`);
+    } finally {
+      setSignupBusy(false);
     }
   };
 
@@ -314,12 +322,17 @@ export default function AuthPage() {
 
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  For California students and recent grads. Students, use your school email. Invited by a
+                  friend? Use the email they invited, or their invite code.
+                </p>
                 <div>
-                  <Label htmlFor="signup-name">Name</Label>
+                  <Label htmlFor="signup-name">Your name</Label>
                   <Input
                     id="signup-name"
                     value={signupForm.name}
                     onChange={(e) => setSignupForm({ ...signupForm, name: e.target.value })}
+                    onBlur={suggestHandle}
                     required
                   />
                 </div>
@@ -329,6 +342,7 @@ export default function AuthPage() {
                   <Input
                     id="signup-email"
                     type="email"
+                    placeholder="you@school.edu"
                     value={signupForm.email}
                     onChange={(e) => setSignupForm({ ...signupForm, email: e.target.value })}
                     required
@@ -347,7 +361,7 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <Label htmlFor="signup-confirm-password">Confirm Password</Label>
+                  <Label htmlFor="signup-confirm-password">Confirm password</Label>
                   <Input
                     id="signup-confirm-password"
                     type="password"
@@ -358,76 +372,82 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <Label htmlFor="signup-role">Role</Label>
-                  <Select value={signupForm.role} onValueChange={(value) => setSignupForm({ ...signupForm, role: value })}>
-                    <SelectTrigger id="signup-role">
-                      <SelectValue placeholder="Select your role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="photographer">Photographer</SelectItem>
-                      <SelectItem value="model">Model</SelectItem>
-                      <SelectItem value="makeup-artist">Makeup Artist</SelectItem>
-                      <SelectItem value="stylist">Stylist</SelectItem>
-                      <SelectItem value="designer">Designer</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label htmlFor="signup-skills">Skills (comma-separated)</Label>
+                  <Label htmlFor="signup-handle">Username</Label>
                   <Input
-                    id="signup-skills"
-                    value={signupForm.skills}
-                    onChange={(e) => setSignupForm({ ...signupForm, skills: e.target.value })}
-                    placeholder="e.g., Portrait Photography, Lighting, Posing"
+                    id="signup-handle"
+                    placeholder="@jolea.h"
+                    value={signupForm.handle ? `@${signupForm.handle}` : ""}
+                    onChange={(e) =>
+                      setSignupForm({
+                        ...signupForm,
+                        handle: e.target.value.toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "").slice(0, 20),
+                      })
+                    }
+                    autoCapitalize="none"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="signup-current-project">Current Project</Label>
+                  <Label htmlFor="signup-year">Graduation year (optional)</Label>
                   <Input
-                    id="signup-current-project"
-                    value={signupForm.currentProject}
-                    onChange={(e) => setSignupForm({ ...signupForm, currentProject: e.target.value })}
-                    placeholder="What are you working on right now?"
+                    id="signup-year"
+                    inputMode="numeric"
+                    placeholder="2027"
+                    value={signupForm.gradYear}
+                    onChange={(e) => setSignupForm({ ...signupForm, gradYear: e.target.value.replace(/\D/g, "").slice(0, 4) })}
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="signup-bio">Bio</Label>
-                  <Textarea
-                    id="signup-bio"
-                    value={signupForm.bio}
-                    onChange={(e) => setSignupForm({ ...signupForm, bio: e.target.value })}
-                    placeholder="Tell us about yourself and your work..."
+                  <Label htmlFor="signup-invite">Invite code (optional)</Label>
+                  <Input
+                    id="signup-invite"
+                    value={signupForm.invite}
+                    onChange={(e) =>
+                      setSignupForm({ ...signupForm, invite: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) })
+                    }
                   />
                 </div>
 
-                <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                  <button
-                    type="button"
-                    onClick={() => setAcceptedTerms((v) => !v)}
-                    className={`mt-0.5 w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                      acceptedTerms ? "bg-blue-600 border-blue-600" : "border-gray-300 bg-white"
-                    }`}
-                    aria-checked={acceptedTerms}
-                    role="checkbox"
-                  >
-                    {acceptedTerms ? <Check className="h-2.5 w-2.5 text-white" /> : null}
-                  </button>
-                  <span className="text-xs text-gray-600 leading-snug">
-                    I&apos;m at least 18 years old and I agree to the{" "}
-                    <Link href="/terms" target="_blank" className="text-blue-700 font-semibold hover:underline">
-                      Terms
-                    </Link>{" "}
-                    and{" "}
-                    <Link href="/privacy" target="_blank" className="text-blue-700 font-semibold hover:underline">
-                      Privacy Policy
-                    </Link>
-                    .
-                  </span>
-                </label>
+                {[
+                  { on: adult, set: setAdult, label: <>I&apos;m 18 or older</> },
+                  {
+                    on: conduct,
+                    set: setConduct,
+                    label: (
+                      <>
+                        I agree to the{" "}
+                        <Link href="/conduct" target="_blank" className="text-blue-700 font-semibold hover:underline">
+                          code of conduct
+                        </Link>
+                        , the{" "}
+                        <Link href="/terms" target="_blank" className="text-blue-700 font-semibold hover:underline">
+                          Terms
+                        </Link>{" "}
+                        and the{" "}
+                        <Link href="/privacy" target="_blank" className="text-blue-700 font-semibold hover:underline">
+                          Privacy Policy
+                        </Link>
+                        .
+                      </>
+                    ),
+                  },
+                ].map((c, i) => (
+                  <label key={i} className="flex items-start gap-2.5 cursor-pointer select-none">
+                    <button
+                      type="button"
+                      onClick={() => c.set((v: boolean) => !v)}
+                      className={`mt-0.5 w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
+                        c.on ? "bg-blue-600 border-blue-600" : "border-gray-300 bg-white"
+                      }`}
+                      aria-checked={c.on}
+                      role="checkbox"
+                    >
+                      {c.on ? <Check className="h-2.5 w-2.5 text-white" /> : null}
+                    </button>
+                    <span className="text-sm text-gray-700 leading-snug">{c.label}</span>
+                  </label>
+                ))}
 
                 {signupNotice && (
                   <p className="text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded-md p-2">
@@ -441,18 +461,9 @@ export default function AuthPage() {
                   </p>
                 )}
 
-                <Button type="submit" className="melange-btn-primary w-full border-0 font-semibold">
-                  Sign Up
+                <Button type="submit" disabled={signupBusy} className="melange-btn-primary w-full border-0 font-semibold">
+                  {signupBusy ? "Creating your account…" : "Create account"}
                 </Button>
-
-                <p className="text-[11px] text-gray-400 text-center">
-                  By signing up, you also agree to follow the Melange community rules.
-                  See the{" "}
-                  <Link href="/terms" target="_blank" className="text-gray-500 hover:text-gray-700 underline">
-                    Terms
-                  </Link>{" "}
-                  for details.
-                </p>
               </form>
             </TabsContent>
           </Tabs>

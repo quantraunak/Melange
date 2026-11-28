@@ -26,12 +26,13 @@ function cleanCode(raw: string | string[] | undefined): string | null {
 }
 
 /**
- * Since 1.9 anyone can sign up; a founding code is optional and only grants
+ * Since 2.3 only students (a college email) and invited people can sign up. A
+ * founding code still only grants
  * the Founding mark (redeem_invite, one code per person), entered from the
  * You tab.
  */
 const STEPS = [
-  { title: "Download Melange", body: "It's free on iPhone. Anyone can sign up." },
+  { title: "Download Melange", body: "It's free on iPhone. Students sign up with their school email; anyone else needs an invite from someone on Melange." },
   { title: "Sign up", body: "Make an account with your email. It takes a minute." },
   {
     title: "Enter your code",
@@ -108,11 +109,11 @@ export default async function JoinPage({
         <section>
           <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6 sm:py-20">
             <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-              Anyone can join Melange
+              Join Melange
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-muted-ink">
-              Download the app and sign up; no code needed. If a friend gave you a founding
-              code, enter it on the You tab.
+              Melange is for California students and recent grads. Sign up with your school
+              email, or with an invite from someone already on Melange.
             </p>
             <div className="mt-8">
               <GetAppButton />
@@ -120,7 +121,7 @@ export default async function JoinPage({
 
             <div className="mt-14 border-t border-rule pt-10">
               <h2 className="font-display text-3xl font-semibold leading-tight">
-                Not in San Diego, LA or SF?
+                Not in San Diego, LA or the Bay Area?
               </h2>
               <p className="mt-3 leading-relaxed text-muted-ink">
                 Leave your email and where you are, and we&apos;ll send

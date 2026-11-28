@@ -35,18 +35,34 @@ export default function SettingsScreen() {
       onPress: () => router.push("/account/edit-profile"),
     },
     {
+      label: "Invite friends to Melange",
+      onPress: () => router.push("/invite"),
+    },
+    {
+      label: "My invites",
+      onPress: () => router.push("/account/invites"),
+    },
+    {
       label: "Blocked users",
       onPress: () => router.push("/account/blocked"),
     },
     {
-      // The only published contact used to be support@melange.app, a parked
-      // domain we don't own. The form reaches a person (21_trust_and_support.sql).
-      label: "Help & support",
+      // A form, not an address, until Melange has its own email: the form
+      // reaches a person (21_trust_and_support.sql).
+      label: "Contact Melange",
       onPress: () => Linking.openURL("https://melange-psi.vercel.app/support"),
     },
     {
-      label: "Privacy & terms",
+      label: "Code of conduct",
+      onPress: () => Linking.openURL("https://melange-psi.vercel.app/conduct"),
+    },
+    {
+      label: "Privacy policy",
       onPress: () => Linking.openURL("https://melange-psi.vercel.app/privacy"),
+    },
+    {
+      label: "Terms",
+      onPress: () => Linking.openURL("https://melange-psi.vercel.app/terms"),
     },
     {
       label: "Sign out",

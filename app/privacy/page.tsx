@@ -13,7 +13,7 @@ export default function PrivacyPage() {
 
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
         <h1 className="mb-3 font-display text-5xl font-semibold leading-[1.05] tracking-tight">Privacy Policy</h1>
-        <p className="text-sm text-gray-500 mb-8">Last updated: October 2026</p>
+        <p className="text-sm text-gray-500 mb-8">Last updated: November 2026</p>
 
         <div className="prose prose-gray max-w-none text-gray-700 leading-relaxed space-y-6">
           <p>
@@ -25,7 +25,9 @@ export default function PrivacyPage() {
             <p>When you create an account we collect:</p>
             <ul className="list-disc pl-6 space-y-1">
               <li>Your <strong>email address and password</strong> (handled by Supabase Auth — your password is hashed and never visible to us)</li>
-              <li>Your <strong>profile</strong>: name, role, skills, bio, current project, and an optional avatar photo</li>
+              <li>Your <strong>profile</strong>: name, username, photos, bio, what you make, who you&rsquo;re looking for, the skills you want to build, where you are (an area you pick, never your actual location), your school and graduation year if you joined with a school email, and links you add</li>
+              <li><strong>Invites</strong>: the email address you invite someone with, so the invite only works for them. It&rsquo;s never shown to anyone else</li>
+              <li>That you confirmed you&rsquo;re <strong>18 or older</strong> and agreed to the code of conduct</li>
               <li><strong>Posts</strong> you publish: title, description, what you&rsquo;re looking for, location, compensation, and any images you upload</li>
               <li><strong>Swipes and hearts</strong>: which posts you liked or passed on, and which profiles or work you hearted</li>
               <li><strong>Matches</strong>: which other users mutually liked your posts</li>

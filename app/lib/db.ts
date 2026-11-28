@@ -140,6 +140,22 @@ export type Profile = {
   verified_at: string | null;
   created_at: string;
   reel_url?: string | null;
+  /** 32_who_can_join.sql */
+  handle?: string | null;
+  scene?: string | null;
+  makes?: string[] | null;
+  makes_other?: string | null;
+  seeks?: string[] | null;
+  seeks_other?: string | null;
+  grows?: string[] | null;
+  grows_other?: string | null;
+  school?: string | null;
+  grad_year?: number | null;
+  badge?: string | null;
+  invited_by?: string | null;
+  adult_at?: string | null;
+  conduct_at?: string | null;
+  profile_completed_at?: string | null;
 };
 
 export const VIBE_PRESETS = [
