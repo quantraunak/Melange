@@ -25,6 +25,8 @@ import {
 import { supabase } from "@/lib/supabase";
 import { badgeLine } from "@/lib/join";
 import { categoryLabel } from "@/lib/categories";
+import { getReviewsOf, getTeam, inviteToProject, slotLabel, slotLeft, type ProjectReview } from "@/lib/teams";
+import { ProfileCode } from "@/components/ProfileCode";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { shareProfile } from "@/lib/share";
 import { getProjectsWorkedOn, type WorkedOn } from "@/lib/projects";
@@ -41,6 +43,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { useAuth } from "@/lib/auth";
 import {
   blockUser,
+  getMyPosts,
   getProfile,
   getProfileTrust,
   projectDates,
@@ -67,6 +70,7 @@ type ProjectRow = {
   location: string | null;
   is_active: boolean;
   finished_at: string | null;
+  filled_at?: string | null;
 };
 
 /**
@@ -98,6 +102,7 @@ export function ProfileScreen({
   const isMe = !!me && viewedId === me;
   const [inviter, setInviter] = useState<string | null>(null);
   const [allProjects, setAllProjects] = useState<ProjectRow[]>([]);
+  const [reviews, setReviews] = useState<ProjectReview[]>([]);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [work, setWork] = useState<StoryWithAuthor[]>([]);
@@ -135,10 +140,12 @@ export function ProfileScreen({
     // your own profile.)
     supabase
       .from("collab_posts")
-      .select("id,title,media_urls,project_start,project_end,location,is_active,finished_at")
+      .select("*")
       .eq("owner_id", viewedId)
       .order("created_at", { ascending: false })
       .then(({ data }) => setAllProjects((data || []) as ProjectRow[]));
+    // Public reviews from teammates on finished projects.
+    getReviewsOf(viewedId).then(setReviews);
     setError(p.error);
     setWork(stories.data);
     setTrust(t.data);
@@ -155,6 +162,41 @@ export function ProfileScreen({
       load();
     }, [load])
   );
+
+  // "Invite to my project": pick one of your open projects, then the spot.
+  const inviteToMine = async () => {
+    if (!me || !viewedId || !profile) return;
+    const { data: mine } = await getMyPosts(me);
+    const open = (mine || []).filter((p) => !p.finished_at && !p.filled_at);
+    if (!open.length) {
+      Alert.alert("No open projects", "Post a project first, then invite people to its spots.");
+      return;
+    }
+    const first = profile.name.split(" ")[0];
+    const pickSpot = async (postId: string, title: string) => {
+      const team = await getTeam(postId);
+      const spots = team.slots.filter((s) => slotLeft(team, s.id) > 0);
+      if (!spots.length) {
+        Alert.alert("Every spot is taken", `Add a spot to "${title}" by editing it.`);
+        return;
+      }
+      Alert.alert(`Invite ${first} as…`, `On "${title}". They'll get a notification and can join or say no.`, [
+        ...spots.slice(0, 4).map((sp) => ({
+          text: slotLabel(sp),
+          onPress: async () => {
+            const err = await inviteToProject(sp.id, viewedId);
+            Alert.alert(err ? "Couldn't invite" : "Invited ✨", err ?? `${first} can accept from Messages.`);
+          },
+        })),
+        { text: "Cancel", style: "cancel" as const },
+      ]);
+    };
+    if (open.length === 1) return pickSpot(open[0].id, open[0].title);
+    Alert.alert(`Invite ${first} to which project?`, undefined, [
+      ...open.slice(0, 3).map((p) => ({ text: p.title, onPress: () => pickSpot(p.id, p.title) })),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  };
 
   const block = () => {
     if (!me || !viewedId || !profile) return;
@@ -262,6 +304,12 @@ export function ProfileScreen({
               </View>
             ) : null}
             <IdentityLine founding={profile.founding} scene={profile.scene} handle={profile.handle} />
+            {reviews.length ? (
+              <Text style={styles.stars}>
+                ★ {(reviews.reduce((n, r) => n + r.rating, 0) / reviews.length).toFixed(1)} · {reviews.length}{" "}
+                {reviews.length === 1 ? "review" : "reviews"}
+              </Text>
+            ) : null}
             {badgeLine(profile, inviter) ? <Text style={styles.badge}>{badgeLine(profile, inviter)}</Text> : null}
             <RatingLine trust={trust} />
           </View>
@@ -330,6 +378,12 @@ export function ProfileScreen({
             <HeartButton kind="profile" targetId={profile.user_id} ownerId={profile.user_id} label />
           </View>
         ) : null}
+        {!isMe ? (
+          <Pressable onPress={inviteToMine} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} hitSlop={8} accessibilityRole="button">
+            <UserPlus size={15} color={colors.brandText} />
+            <Text style={styles.shareText}>Invite {profile.name.split(" ")[0]} to my project</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           onPress={() => shareProfile(profile, profile.user_id === me).then((e) => e && setError(e))}
@@ -342,6 +396,7 @@ export function ProfileScreen({
             {profile.user_id === me ? "Share your profile" : `Share ${profile.name.split(" ")[0]}'s profile`}
           </Text>
         </Pressable>
+        {profile.handle ? <ProfileCode handle={profile.handle} isMe={isMe} /> : null}
 
         <ProfileAbout profile={profile} />
 
@@ -424,7 +479,9 @@ export function ProfileScreen({
                   <Text style={styles.rowMeta}>
                     {pr.finished_at
                       ? "Finished"
-                      : !pr.is_active
+                      : pr.filled_at
+                        ? "In progress"
+                        : !pr.is_active
                         ? "Hidden from Discover"
                         : `Open${projectDates(pr) ? ` · ${projectDates(pr)}` : ""}`}
                   </Text>
@@ -455,6 +512,28 @@ export function ProfileScreen({
           </View>
         ) : null}
 
+        {reviews.length ? (
+          <View style={styles.block}>
+            <Text style={styles.eyebrow}>Reviews</Text>
+            {reviews.map((r) => (
+              <Pressable
+                key={`${r.post_id}-${r.reviewer_id}`}
+                onPress={() => openPerson(r.reviewer_id)}
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>
+                    {"★".repeat(r.rating)}
+                    {"☆".repeat(5 - r.rating)} · {r.reviewer_name.split(" ")[0]}
+                  </Text>
+                  {r.note ? <Text style={styles.rowMeta}>{r.note}</Text> : null}
+                  {r.post_title ? <Text style={styles.rowWhen}>{r.post_title}</Text> : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
         <ProfileTrustSections trust={trust} onOpenPerson={openPerson} />
       </ScrollView>
     </SafeAreaView>
@@ -463,6 +542,7 @@ export function ProfileScreen({
 
 const styles = StyleSheet.create({
   headerTitle: { ...typography.headline, color: colors.text },
+  stars: { ...typography.caption, fontFamily: fonts.semibold, color: colors.text, marginTop: spacing.xs },
   headerActions: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   badge: { ...typography.caption, fontFamily: fonts.semibold, color: colors.text, marginTop: spacing.xs },
   makes: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },

@@ -45,6 +45,9 @@ export type DeckCard = PostWithCreator & {
   personMakes?: string[];
   ownerSchool?: string | null;
   ownerBadge?: string | null;
+  /** A project card: "2 of 3 spots filled: still need 1 Photo", and who's on it. */
+  spotsLine?: string;
+  team?: { user_id: string; name: string; avatar_url: string | null }[];
 };
 
 /** A person, shaped as a card: their photos above, name and what they do on the plate. */
@@ -217,10 +220,24 @@ function Plate({
                 </Text>
               ) : null}
 
-              {lookingFor.length ? (
+              {post.spotsLine ? (
+                <Text style={styles.lookingFor} numberOfLines={1}>
+                  {post.spotsLine}
+                </Text>
+              ) : lookingFor.length ? (
                 <Text style={styles.lookingFor} numberOfLines={1}>
                   Looking for: {lookingFor.join(", ")}
                 </Text>
+              ) : null}
+              {post.team?.length ? (
+                <View style={styles.teamRow}>
+                  {post.team.slice(0, 5).map((m) => (
+                    <Avatar key={m.user_id} creator={m} size="xs" />
+                  ))}
+                  <Text style={styles.teamText} numberOfLines={1}>
+                    {post.team.map((m) => m.name.split(" ")[0]).join(", ")} on the team
+                  </Text>
+                </View>
               ) : null}
 
               <View style={styles.metaRow}>
@@ -698,6 +715,8 @@ const styles = StyleSheet.create({
   chips: { marginBottom: 12 },
   title: { ...typography.display2, marginBottom: 6 },
   lookingFor: { ...typography.caption, fontFamily: fonts.semibold, color: colors.text },
+  teamRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  teamText: { ...typography.micro, color: colors.textSecondary, marginLeft: 4, flex: 1 },
   logline: { ...typography.body, color: colors.textSecondary, marginBottom: 14 },
   metaRow: {
     flexDirection: "row",

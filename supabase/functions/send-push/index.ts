@@ -77,6 +77,10 @@ type Payload =
   | {
       type: "support";
       record: { id: string; topic: string; contact: string; message: string };
+    }
+  | {
+      type: "project_notice";
+      record: { id: string; user_id: string; post_id: string; kind: "invited" | "picked" | "request" };
     };
 
 async function tokensFor(userId: string): Promise<string[]> {
@@ -264,6 +268,22 @@ Deno.serve(async (req: Request) => {
       body: `Message ${name.split(" ")[0]}!`,
       data: { kind: "heart", userId: from_user },
     })));
+  } else if (payload.type === "project_notice") {
+    // Invited to a project, picked for one, or (for the poster) someone
+    // asked to join (33_project_teams.sql). Everything after joining is in
+    // the project chat, not pushes.
+    const { user_id, post_id, kind } = payload.record;
+    const { data: post } = await admin.from("collab_posts").select("title, owner_id").eq("id", post_id).maybeSingle();
+    const title = (post?.title ?? "a project").slice(0, 60);
+    const [tokens, owner] = await Promise.all([tokensFor(user_id), nameFor(post?.owner_id ?? "")]);
+    const first = owner.split(" ")[0];
+    const text =
+      kind === "picked"
+        ? { title: `You got picked! ✨`, body: `${first} picked you for "${title}". Tap to join the team.` }
+        : kind === "invited"
+          ? { title: `${first} invited you to a project`, body: `"${title}". Tap to see it and join.` }
+          : { title: `Someone wants to join "${title}"`, body: "Tap to see who and pick." };
+    await sendExpo(tokens.map((to) => ({ to, ...text, sound: "default", data: { kind: "project", postId: post_id } })));
   } else if (payload.type === "night_tag") {
     // Tagged in a photo from a night (25_web_rsvp_and_night_photos.sql).
     // The photo is private to the night, so the push only names it.

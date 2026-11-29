@@ -32,7 +32,8 @@ import {
 import { trackEvent } from "@/lib/analytics";
 import { supabase } from "@/lib/supabase";
 import * as Haptics from "expo-haptics";
-import { addProjectMember, projectsWithMember } from "@/lib/projects";
+import { projectsWithMember } from "@/lib/projects";
+import { getTeam, inviteToProject, slotLabel, slotLeft } from "@/lib/teams";
 import { MODELING_TIP, SAFETY_TIP } from "@/lib/conduct";
 import {
   getMessageHearts,
@@ -222,9 +223,9 @@ export default function ChatScreen() {
     setSending(false);
   }, [matchId, userId, text, sending]);
 
-  // "Add to my project": after talking, the owner puts this person on one of
-  // their projects. Nothing is sent to them; it's the owner's list. When the
-  // project is marked finished, both are asked to review each other.
+  // "Invite to my project": after talking, the poster invites this person to
+  // a spot on one of their open projects. They get a notification and
+  // accept or say no (33_project_teams.sql).
   const [myProjects, setMyProjects] = useState<{ id: string; title: string }[]>([]);
   const [addedTo, setAddedTo] = useState<string | null>(null);
   useEffect(() => {
@@ -233,7 +234,7 @@ export default function ChatScreen() {
     getMyPosts(userId).then(({ data }) => {
       if (!alive) return;
       setMyProjects(
-        (data || []).filter((p) => !p.finished_at).map((p) => ({ id: p.id, title: p.title }))
+        (data || []).filter((p) => !p.finished_at && !p.filled_at).map((p) => ({ id: p.id, title: p.title }))
       );
     });
     return () => {
@@ -258,16 +259,42 @@ export default function ChatScreen() {
 
   const addTo = useCallback(
     async (project: { id: string; title: string }) => {
-      if (!matchId) return;
-      const err = await addProjectMember(project.id, matchId);
-      if (err) {
-        setError(err);
+      if (!otherUserId) return;
+      const team = await getTeam(project.id);
+      const open = team.slots.filter((s) => slotLeft(team, s.id) > 0);
+      const invite = async (slotId: string) => {
+        const err = await inviteToProject(slotId, otherUserId);
+        if (err) {
+          setError(err);
+          return;
+        }
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setAddedTo(project.title);
+      };
+      if (!open.length) {
+        setError(`Every spot on "${project.title}" is taken. Add a spot by editing the project.`);
         return;
       }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setAddedTo(project.title);
+      if (open.length === 1) {
+        invite(open[0].id);
+        return;
+      }
+      const labels = open.map((s) => slotLabel(s));
+      if (Platform.OS === "ios") {
+        ActionSheetIOS.showActionSheetWithOptions(
+          { title: "Which spot?", options: ["Cancel", ...labels], cancelButtonIndex: 0 },
+          (idx) => {
+            if (idx > 0) invite(open[idx - 1].id);
+          }
+        );
+      } else {
+        Alert.alert("Which spot?", undefined, [
+          ...open.slice(0, 2).map((s, i) => ({ text: labels[i], onPress: () => invite(s.id) })),
+          { text: "Cancel", style: "cancel" as const },
+        ]);
+      }
     },
-    [matchId]
+    [otherUserId]
   );
 
   const pickProject = useCallback(() => {
@@ -276,8 +303,8 @@ export default function ChatScreen() {
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          title: `Add ${first} to which project?`,
-          message: "They won't get a message. When you mark the project finished, you'll both be asked for a review.",
+          title: `Invite ${first} to which project?`,
+          message: "They'll get a notification and can join or say no.",
           options: ["Cancel", ...myProjects.map((p) => p.title)],
           cancelButtonIndex: 0,
         },
@@ -287,8 +314,8 @@ export default function ChatScreen() {
       );
     } else {
       Alert.alert(
-        `Add ${first} to which project?`,
-        "They won't get a message. When you mark the project finished, you'll both be asked for a review.",
+        `Invite ${first} to which project?`,
+        "They'll get a notification and can join or say no.",
         [...myProjects.slice(0, 2).map((p) => ({ text: p.title, onPress: () => addTo(p) })), { text: "Cancel", style: "cancel" as const }]
       );
     }
@@ -317,7 +344,7 @@ export default function ChatScreen() {
             style: "destructive",
             onPress: () => confirmBlock(),
           },
-          ...(myProjects.length ? [{ text: "Add to my project", onPress: () => pickProject() }] : []),
+          ...(myProjects.length ? [{ text: "Invite to my project", onPress: () => pickProject() }] : []),
           { text: "Cancel", style: "cancel" as const },
         ],
         { cancelable: true }
@@ -351,7 +378,7 @@ export default function ChatScreen() {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title: match.other_creator.name,
-          options: ["Cancel", "Report user", "Block user", ...(myProjects.length ? ["Add to my project"] : [])],
+          options: ["Cancel", "Report user", "Block user", ...(myProjects.length ? ["Invite to my project"] : [])],
           destructiveButtonIndex: [1, 2],
           cancelButtonIndex: 0,
         },
@@ -457,8 +484,8 @@ export default function ChatScreen() {
             <Users size={15} color={colors.brandText} />
             <Text style={styles.projectBarText}>
               {addedTo
-                ? `${match.other_creator.name.split(" ")[0]} is on "${addedTo}". Mark it finished when you're done.`
-                : `Working together? Add ${match.other_creator.name.split(" ")[0]} to your project`}
+                ? `${match.other_creator.name.split(" ")[0]} is invited to "${addedTo}".`
+                : `Working together? Invite ${match.other_creator.name.split(" ")[0]} to your project`}
             </Text>
           </Pressable>
         ) : null}

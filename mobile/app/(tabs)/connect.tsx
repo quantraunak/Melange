@@ -7,6 +7,7 @@ import * as Haptics from "expo-haptics";
 import { Lightbulb, Plus } from "lucide-react-native";
 import { DiscoverFilters, NO_FILTERS, passes, useDiscoverPrefs, type OwnerInfo } from "@/components/DiscoverFilters";
 import { toCategory } from "@/lib/categories";
+import { spotsLine, type Slot } from "@/lib/teams";
 import { supabase } from "@/lib/supabase";
 
 import { MatchCelebration } from "@/components/MatchCelebration";
@@ -200,9 +201,48 @@ export default function DiscoverScreen() {
     setIndex(0);
   }, [userId]);
 
+  // Each project's spots and team, for its card (33_project_teams.sql).
+  const [teams, setTeams] = useState<Record<string, Pick<DeckCard, "spotsLine" | "team">>>({});
+  useEffect(() => {
+    const ids = posts.map((p) => p.id).filter((id) => !(id in teams));
+    if (!ids.length) return;
+    let live = true;
+    (async () => {
+      const [{ data: slots }, { data: members }] = await Promise.all([
+        supabase.from("project_slots").select("*").in("post_id", ids),
+        supabase.from("project_members").select("post_id, user_id, slot_id, status").in("post_id", ids).eq("status", "joined"),
+      ]);
+      const userIds = [...new Set((members || []).map((m) => m.user_id as string))];
+      const { data: people } = userIds.length
+        ? await supabase.from("profiles").select("user_id, name, avatar_url").in("user_id", userIds)
+        : { data: [] as { user_id: string; name: string; avatar_url: string | null }[] };
+      if (!live) return;
+      const person = new Map((people || []).map((p) => [p.user_id as string, p]));
+      setTeams((t) => {
+        const next = { ...t };
+        for (const id of ids) {
+          const team = {
+            slots: ((slots || []) as Slot[]).filter((s) => s.post_id === id),
+            members: (members || [])
+              .filter((m) => m.post_id === id)
+              .map((m) => ({ ...(m as { user_id: string; slot_id: string | null }), status: "joined" as const, note: null, agreed_at: null, credit_visible: true, name: (person.get(m.user_id as string)?.name as string) ?? "Someone", handle: null, avatar_url: (person.get(m.user_id as string)?.avatar_url as string | null) ?? null })),
+          };
+          next[id] = {
+            spotsLine: spotsLine(team) || undefined,
+            team: team.members.map((m) => ({ user_id: m.user_id, name: m.name, avatar_url: m.avatar_url })),
+          };
+        }
+        return next;
+      });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [posts, teams]);
+
   const deck = useMemo<DeckCard[]>(
-    () => (replay ? replay.cards : [...posts, ...people.map(personCard)]),
-    [replay, posts, people]
+    () => (replay ? replay.cards : [...posts.map((p) => ({ ...p, ...(teams[p.id] ?? {}) })), ...people.map(personCard)]),
+    [replay, posts, people, teams]
   );
 
   // Owners' school and badge, read once per batch of projects.
@@ -227,9 +267,11 @@ export default function DiscoverScreen() {
 
   const filtering = prefs.cats.length > 0 || prefs.schools.length > 0 || prefs.mySchoolOnly || prefs.verifiedOnly;
   const filtered = useMemo(() => {
-    if (!filtering) return deck;
     const mySchool = myProfile?.school ?? null;
-    return deck.filter((p) =>
+    // "Keep it to my school": only people from that school see it.
+    const visible = deck.filter((p) => p.isPerson || !p.school_only || (!!mySchool && owners[p.owner_id]?.school === mySchool));
+    if (!filtering) return visible;
+    return visible.filter((p) =>
       p.isPerson
         ? passes(prefs, p.personMakes ?? [], { school: p.ownerSchool ?? null, badge: p.ownerBadge ?? null }, mySchool)
         : passes(prefs, projectRoles(p).map(toCategory), owners[p.owner_id], mySchool)

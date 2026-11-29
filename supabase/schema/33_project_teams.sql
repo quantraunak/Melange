@@ -710,3 +710,23 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.get_shared_project(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_shared_project(UUID) TO anon, authenticated;
+
+-- ------------------------------------------------------------
+-- Invited to Melange from a project's "Add people": the project to open
+-- once they've finished their profile.
+-- ------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.my_invited_project()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT i.post_id FROM public.personal_invites i
+  JOIN public.collab_posts p ON p.id = i.post_id AND p.finished_at IS NULL
+  WHERE i.used_by = auth.uid() AND i.post_id IS NOT NULL
+  ORDER BY i.used_at DESC
+  LIMIT 1;
+$$;
+REVOKE ALL ON FUNCTION public.my_invited_project() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.my_invited_project() TO authenticated;

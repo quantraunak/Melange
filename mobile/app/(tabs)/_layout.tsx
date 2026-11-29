@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
-import { CalendarDays, Compass, LayoutGrid, MessageCircle, UserRound } from "lucide-react-native";
+import { Compass, LayoutGrid, Sparkles, MessageCircle, UserRound } from "lucide-react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 import { Glass } from "@/components/ui/Glass";
@@ -71,7 +71,7 @@ function PushBootstrap() {
 const TAB_ICONS: Record<string, (p: { color: string; size: number }) => React.ReactNode> = {
   connect: (p) => <Compass {...p} />,
   stories: (p) => <LayoutGrid {...p} />,
-  nights: (p) => <CalendarDays {...p} />,
+  nights: (p) => <Sparkles {...p} />,
   messages: (p) => <MessageCircle {...p} />,
   profile: (p) => <UserRound {...p} />,
 };
@@ -182,7 +182,7 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="connect" options={{ title: "Discover" }} />
         <Tabs.Screen name="stories" options={{ title: "Explore" }} />
-        <Tabs.Screen name="nights" options={{ title: "Events" }} />
+        <Tabs.Screen name="nights" options={{ title: "Explore" }} />
         <Tabs.Screen name="messages" options={{ title: "Messages" }} />
         <Tabs.Screen name="profile" options={{ title: "You" }} />
       </Tabs>

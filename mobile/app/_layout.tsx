@@ -16,6 +16,7 @@ import {
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { MatchesProvider } from "@/lib/matches";
 import { SetupProvider, useSetup } from "@/lib/setup";
+import { supabase } from "@/lib/supabase";
 import { HeartBanner } from "@/components/HeartBanner";
 import * as Notifications from "expo-notifications";
 import { colors } from "@/lib/theme";
@@ -47,8 +48,17 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       if (!inSetup) router.replace("/onboarding/profile");
       return;
     }
-    // Just finished setting up: the Ideas page first. Signed in: Discover.
-    if (inSetup) router.replace("/ideas");
+    // Just finished setting up: the project you were invited into, if
+    // there is one (33_project_teams.sql), else the Ideas page. Signed in: Discover.
+    if (inSetup) {
+      supabase
+        .rpc("my_invited_project")
+        .then(({ data }) =>
+          typeof data === "string"
+            ? router.replace({ pathname: "/post/[id]", params: { id: data } })
+            : router.replace("/ideas")
+        );
+    }
     else if (inAuth) router.replace("/(tabs)/connect");
   }, [loading, fontsReady, session, segments, router, setup]);
 
@@ -99,6 +109,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="events/index" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="event/[id]" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="event/chat/[id]" options={{ presentation: "card", animation: "slide_from_right" }} />
+        <Stack.Screen name="project/[id]" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="message/[userId]" options={{ presentation: "modal" }} />
         <Stack.Screen name="report/[kind]/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="account/blocked" options={{ presentation: "card", animation: "slide_from_right" }} />

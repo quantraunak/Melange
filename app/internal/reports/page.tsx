@@ -31,7 +31,7 @@ const COOKIE_NAME = "admin_reports_session";
 const PATH = "/internal/reports";
 const SITE = "https://melange-psi.vercel.app";
 
-type Tab = "reports" | "invites" | "schools" | "accounts";
+type Tab = "reports" | "invites" | "schools" | "accounts" | "removals";
 
 async function isAuthed(): Promise<boolean> {
   const adminKey = process.env.ADMIN_REPORTS_KEY;
@@ -223,7 +223,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   const sp = await searchParams;
-  const tab: Tab = (["reports", "invites", "schools", "accounts"] as const).includes(sp.tab as Tab) ? (sp.tab as Tab) : "reports";
+  const tab: Tab = (["reports", "invites", "schools", "accounts", "removals"] as const).includes(sp.tab as Tab) ? (sp.tab as Tab) : "reports";
   const people = new Map<string, Person>();
   const loadPeople = async (ids: (string | null | undefined)[]) => {
     const want = [...new Set(ids.filter((i): i is string => !!i && !people.has(i)))];
@@ -246,6 +246,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { key: "invites", label: "Invites" },
     { key: "schools", label: "Schools" },
     { key: "accounts", label: "Accounts" },
+    { key: "removals", label: "Removals" },
   ];
 
   let body: React.ReactNode = null;
@@ -471,6 +472,34 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           )}
         </div>
       </div>
+    );
+  }
+
+  if (tab === "removals") {
+    // Why a poster took someone off a project (33_project_teams.sql). Only here.
+    const { data } = await admin.from("project_removals").select("*").order("created_at", { ascending: false }).limit(200);
+    const rows = (data || []) as { id: string; post_id: string | null; user_id: string | null; removed_by: string | null; reason: string; created_at: string }[];
+    await loadPeople([...rows.map((r) => r.user_id), ...rows.map((r) => r.removed_by)]);
+    const postIds = rows.map((r) => r.post_id).filter((x): x is string => !!x);
+    const { data: posts } = postIds.length ? await admin.from("collab_posts").select("id,title").in("id", postIds) : { data: [] };
+    const title = new Map(((posts || []) as { id: string; title: string }[]).map((p) => [p.id, p.title]));
+    body = rows.length ? (
+      <div className="space-y-2">
+        {rows.map((r) => (
+          <div key={r.id} className="bg-white border border-gray-200 rounded-xl p-3 text-sm space-y-1">
+            <p>
+              <PersonLine p={r.user_id ? people.get(r.user_id) : undefined} people={people} /> removed from{" "}
+              <strong>{r.post_id ? title.get(r.post_id) ?? "a project" : "a deleted project"}</strong> by{" "}
+              <PersonLine p={r.removed_by ? people.get(r.removed_by) : undefined} people={people} />
+            </p>
+            <p className="text-gray-700 whitespace-pre-wrap">&ldquo;{r.reason}&rdquo;</p>
+            <p className="text-xs text-gray-400">{new Date(r.created_at).toLocaleString()}</p>
+            <SuspendButton p={r.user_id ? people.get(r.user_id) : undefined} />
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="text-gray-500 text-sm">Nobody has been removed from a project.</p>
     );
   }
 
