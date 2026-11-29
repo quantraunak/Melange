@@ -249,7 +249,10 @@ export function ProfileScreen({
     router.push({ pathname: "/profile/[userId]", params: { userId: id } });
   };
 
-  const shownProjects = allProjects.filter((p) => isMe || p.is_active || p.finished_at);
+  // Archived posts (34_archive_posts.sql) are gone from profiles too.
+  const shownProjects = allProjects.filter(
+    (p) => !(p as { archived_at?: string | null }).archived_at && (isMe || p.is_active || p.finished_at)
+  );
 
   if (loading && !profile) {
     return (
