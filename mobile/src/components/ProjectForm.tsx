@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Plus, X } from "lucide-react-native";
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Minus, Plus, X } from "lucide-react-native";
+import { CATEGORIES, categoryLabel, toCategory } from "@/lib/categories";
 
 import { Button } from "@/components/ui/Button";
 import { Chip, ChipRow } from "@/components/ui/Chip";
@@ -23,7 +24,7 @@ import { Field } from "@/components/ui/Field";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { colors, fonts, radii, typography } from "@/lib/theme";
-import { PAY_TYPES, ROLES, uploadFile, type PayType } from "@/lib/db";
+import { PAY_TYPES, uploadFile, type PayType } from "@/lib/db";
 import { SCENES } from "@/lib/scenes";
 
 const MAX_IMAGES = 5;
@@ -41,7 +42,26 @@ export type ProjectFormValues = {
   payTypes: PayType[];
   compensation: string;
   mediaUrls: string[];
+  /** Role spots with counts (33_project_teams.sql): "2 Art, 1 Photo". */
+  spots: SpotDraft[];
+  /** Only people from the poster's school can ask to join. */
+  schoolOnly: boolean;
 };
+
+export type SpotDraft = { category: string; other_label: string | null; count: number };
+
+/** Older posts named roles ("Photographer"); as spots, one each. */
+export function spotsFromRoles(roles: string[]): SpotDraft[] {
+  const out: SpotDraft[] = [];
+  for (const r of roles) {
+    const c = toCategory(r);
+    const other = c === "other" ? r : null;
+    const hit = out.find((x) => x.category === c && x.other_label === other);
+    if (hit) hit.count += 1;
+    else out.push({ category: c, other_label: other, count: 1 });
+  }
+  return out;
+}
 
 type Asset =
   | { kind: "remote"; url: string }
@@ -115,7 +135,8 @@ export function ProjectForm({
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [roles, setRoles] = useState<string[]>(initial?.roles ?? []);
+  const [spots, setSpots] = useState<SpotDraft[]>(initial?.spots ?? spotsFromRoles(initial?.roles ?? []));
+  const [schoolOnly, setSchoolOnly] = useState(initial?.schoolOnly ?? false);
   const [startText, setStartText] = useState(initial?.projectStart ? prettyDate(initial.projectStart) : "");
   const [endText, setEndText] = useState(initial?.projectEnd ? prettyDate(initial.projectEnd) : "");
   const [startIso, setStartIso] = useState<string | null>(initial?.projectStart ?? null);
@@ -124,9 +145,6 @@ export function ProjectForm({
   const [region, setRegion] = useState<string | null>(initial?.region ?? null);
   const [isRemote, setIsRemote] = useState(initial?.isRemote ?? false);
   const [payTypes, setPayTypes] = useState<PayType[]>(initial?.payTypes ?? []);
-  const [otherRole, setOtherRole] = useState("");
-  /** "Other" tapped: the box to type a role opens under the chips. */
-  const [otherOpen, setOtherOpen] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const [compensation, setCompensation] = useState(initial?.compensation ?? "");
   const [assets, setAssets] = useState<Asset[]>(
@@ -146,32 +164,21 @@ export function ProjectForm({
     attempt: number;
   } | null>(null);
 
-  // Roles typed under "Other" show as chips like the rest.
-  const customRoles = roles.filter((r) => !(ROLES as readonly string[]).includes(r));
-
-  const addOtherRole = () => {
-    const r = otherRole.trim();
-    if (!r) return;
-    setRoles((prev) => (prev.some((x) => x.toLowerCase() === r.toLowerCase()) ? prev : [...prev, r]));
-    setOtherRole("");
+  const countOf = (c: string) => spots.find((x) => x.category === c)?.count ?? 0;
+  const setCount = (c: string, n: number) => {
+    Haptics.selectionAsync();
+    setSpots((prev) => {
+      const rest = prev.filter((x) => x.category !== c);
+      if (n <= 0) return rest;
+      const old = prev.find((x) => x.category === c);
+      return [...rest, { category: c, other_label: old?.other_label ?? null, count: Math.min(10, n) }];
+    });
   };
-
-  // Typed under "Other" and never added with +: it still counts. Without
-  // this, typing "Tattoo artist" and tapping Next dropped it without a word.
-  const rolesWithTyped = (): string[] => {
-    const r = otherRole.trim();
-    if (!r || roles.some((x) => x.toLowerCase() === r.toLowerCase())) return roles;
-    return [...roles, r];
-  };
+  const otherSpot = spots.find((x) => x.category === "other");
 
   const togglePay = (k: PayType) => {
     Haptics.selectionAsync();
     setPayTypes((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
-  };
-
-  const toggleRole = (r: string) => {
-    Haptics.selectionAsync();
-    setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
   };
 
   const setStart = (text: string) => {
@@ -215,6 +222,8 @@ export function ProjectForm({
   const validateStep = (s: number): string | null => {
     // Only a title is required. Who, dates, place, pay and photos are optional.
     if (s === 0 && !title.trim()) return "Give your project a title.";
+    if (s === 1 && !spots.length) return "Add at least one spot: who do you need?";
+    if (s === 1 && otherSpot && !otherSpot.other_label?.trim()) return "Type who you need for Other.";
     if (s === 2) {
       if (startText.trim() && !startIso) return "Start date: try 10/18/2026.";
       if (endText.trim() && !endIso) return "End date: try 10/19/2026.";
@@ -227,7 +236,6 @@ export function ProjectForm({
     const v = validateStep(step);
     if (v) return setError(v);
     setError(null);
-    if (step === 1) addOtherRole();
     Keyboard.dismiss();
     Haptics.selectionAsync();
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -292,7 +300,10 @@ export function ProjectForm({
     const { error: submitErr } = await onSubmit({
       title: title.trim(),
       description: description.trim(),
-      roles: rolesWithTyped(),
+      // The older roles field, for older builds and filters: one per spot.
+      roles: spots.flatMap((x) => Array.from({ length: x.count }, () => categoryLabel(x.category, x.other_label))),
+      spots,
+      schoolOnly,
       projectStart: startIso,
       projectEnd: endIso ?? startIso,
       location: location.trim(),
@@ -340,41 +351,51 @@ export function ProjectForm({
         {step === 1 ? (
           <>
             <Text style={styles.stepTitle}>Who are you looking for?</Text>
-            <ChipRow style={{ marginTop: 4 }}>
-              {ROLES.filter((r) => r !== "Other").map((r) => (
-                <Chip key={r} label={r} selected={roles.includes(r)} onPress={() => toggleRole(r)} />
-              ))}
-              {customRoles.map((r) => (
-                <Chip key={r} label={r} selected onPress={() => toggleRole(r)} />
-              ))}
-              <Chip
-                label="Other"
-                selected={otherOpen}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  if (otherOpen) addOtherRole();
-                  setOtherOpen((o) => !o);
-                }}
-              />
-            </ChipRow>
-            {otherOpen ? (
-              <Field label="Who else?" hint="Type it, then tap + to add more than one.">
-                <View style={styles.otherRow}>
-                  <Input
-                    value={otherRole}
-                    onChangeText={setOtherRole}
-                    placeholder="e.g. Tattoo artist"
-                    onSubmitEditing={addOtherRole}
-                    returnKeyType="done"
-                    autoFocus
-                    containerStyle={{ flex: 1 }}
-                  />
-                  <Pressable onPress={addOtherRole} style={styles.otherAdd} accessibilityLabel="Add">
-                    <Plus size={18} color={colors.onBrand} />
-                  </Pressable>
+            <Text style={styles.stepHint}>How many of each. Tap + for each person you need.</Text>
+            {CATEGORIES.map((c) => {
+              const n = countOf(c.id);
+              return (
+                <View key={c.id}>
+                  <View style={[styles.spotRow, n > 0 && styles.spotRowOn]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.spotName}>{c.label}</Text>
+                      {c.hint ? <Text style={styles.spotHint}>{c.hint}</Text> : null}
+                    </View>
+                    {n > 0 ? (
+                      <Pressable onPress={() => setCount(c.id, n - 1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel={`One fewer ${c.label}`}>
+                        <Minus size={16} color={colors.text} />
+                      </Pressable>
+                    ) : null}
+                    {n > 0 ? <Text style={styles.spotCount}>{n}</Text> : null}
+                    <Pressable onPress={() => setCount(c.id, n + 1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel={`One more ${c.label}`}>
+                      <Plus size={16} color={colors.text} />
+                    </Pressable>
+                  </View>
+                  {c.id === "other" && n > 0 ? (
+                    <Input
+                      value={otherSpot?.other_label ?? ""}
+                      onChangeText={(t) =>
+                        setSpots((prev) => prev.map((x) => (x.category === "other" ? { ...x, other_label: t.slice(0, 40) } : x)))
+                      }
+                      placeholder="Who? e.g. Tattoo artist"
+                      autoFocus
+                      containerStyle={{ marginTop: 8 }}
+                    />
+                  ) : null}
                 </View>
-              </Field>
-            ) : null}
+              );
+            })}
+            <Pressable
+              onPress={() => setSchoolOnly((v) => !v)}
+              style={styles.checkRow}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: schoolOnly }}
+            >
+              <View style={[styles.checkbox, schoolOnly && styles.checkboxOn]}>
+                {schoolOnly ? <Check size={13} color={colors.white} /> : null}
+              </View>
+              <Text style={styles.checkLabel}>Keep it to my school</Text>
+            </Pressable>
           </>
         ) : null}
 
@@ -561,6 +582,30 @@ const styles = StyleSheet.create({
   },
   checkboxOn: { borderColor: colors.accent, backgroundColor: colors.accent },
   checkRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  spotRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.white,
+  },
+  spotRowOn: { borderColor: colors.text, backgroundColor: colors.surface },
+  spotName: { ...typography.bodyStrong, fontFamily: fonts.semibold, color: colors.text },
+  spotHint: { ...typography.micro, color: colors.textSecondary },
+  spotCount: { ...typography.bodyStrong, minWidth: 18, textAlign: "center", color: colors.text },
+  stepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+  },
   checkLabel: typography.body,
   otherRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   otherAdd: {
