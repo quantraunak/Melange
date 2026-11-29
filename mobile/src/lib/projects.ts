@@ -121,6 +121,8 @@ export async function getProjectsWorkedOn(userId: string): Promise<WorkedOn[]> {
       .from("project_members")
       .select("post_id, added_at")
       .eq("user_id", userId)
+      // Only the team: not someone who asked, or was asked and hasn't said yes.
+      .eq("status", "joined")
       .order("added_at", { ascending: false });
     if (error || !data?.length) return [];
     const { data: posts } = await supabase

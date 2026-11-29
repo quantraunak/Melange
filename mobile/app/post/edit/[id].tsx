@@ -11,7 +11,8 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Trash2, X } from "lucide-react-native";
 
-import { ProjectForm } from "@/components/ProjectForm";
+import { ProjectForm, type SpotDraft } from "@/components/ProjectForm";
+import { getTeam, saveSlots } from "@/lib/teams";
 import { Button } from "@/components/ui/Button";
 import { colors, typography } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
@@ -28,6 +29,7 @@ export default function EditProjectsScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [externalErr, setExternalErr] = useState<string | null>(null);
+  const [spots, setSpots] = useState<SpotDraft[] | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -38,6 +40,9 @@ export default function EditProjectsScreen() {
       .single();
     if (error) setExternalErr(error.message);
     setPost(data as CollabPost);
+    // The spots, so the form shows what's there (none on older posts).
+    const team = await getTeam(id);
+    setSpots(team.slots.length ? team.slots.map((s) => ({ category: s.category, other_label: s.other_label, count: s.count })) : null);
     setLoading(false);
   }, [id]);
 
@@ -121,6 +126,8 @@ export default function EditProjectsScreen() {
           payTypes: post.pay_types?.length ? post.pay_types : post.pay_type ? [post.pay_type] : [],
           compensation: post.compensation ?? "",
           mediaUrls: post.media_urls ?? [],
+          ...(spots ? { spots } : {}),
+          schoolOnly: post.school_only ?? false,
         }}
         onSubmit={async (v) => {
           setBusy(true);
@@ -138,10 +145,12 @@ export default function EditProjectsScreen() {
             is_remote: v.isRemote,
             compensation: v.compensation || null,
             media_urls: v.mediaUrls.length ? v.mediaUrls : null,
+            school_only: v.schoolOnly,
           });
+          const spotErr = error ? null : await saveSlots(post.id, v.spots);
           setBusy(false);
-          if (!error) router.back();
-          return { error };
+          if (!error && !spotErr) router.back();
+          return { error: error ?? spotErr };
         }}
       />
 

@@ -222,3 +222,22 @@ export const getInvitePreview = cache(async (token: string): Promise<InvitePrevi
   if (error) return null;
   return (data as InvitePreview | null) ?? null;
 });
+
+export type SharedProject = {
+  id: string;
+  title: string;
+  description: string | null;
+  cover_url: string | null;
+  status: "open" | "in_progress" | "finished";
+  owner: { name: string | null; avatar_url: string | null };
+  slots: { label: string; count: number; filled: number }[];
+  team: { name: string | null; avatar_url: string | null }[];
+};
+
+/** A project's share page (33_project_teams.sql). null: no such project, or no update yet. */
+export const getSharedProject = cache(async (id: string): Promise<SharedProject | null> => {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data, error } = await anonClient().rpc("get_shared_project", { p_post: id });
+  if (error) return null;
+  return (data as SharedProject | null) ?? null;
+});

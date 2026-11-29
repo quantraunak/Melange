@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 
 import { NightCard } from "@/components/NightCard";
+import { MadeTogether } from "@/components/MadeTogether";
 import { ScreenTitle } from "@/components/ScreenTitle";
 import { Chip, ChipRow } from "@/components/ui/Chip";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -27,6 +28,8 @@ export default function NightsScreen() {
   const insets = useSafeAreaInsets();
   const barTop = useBarTop();
   const { userId } = useAuth();
+  /** Explore: finished projects ("Made together") and Events, in one tab. */
+  const [section, setSection] = useState<"made" | "events">("made");
 
   const [myScene, setMyScene] = useState<string | null>(null);
   /** null until the profile answers, so the first load asks for the right scope. */
@@ -111,7 +114,18 @@ export default function NightsScreen() {
           />
         }
       >
-        <ScreenTitle title="Events" action={{ label: "Post an event", onPress: () => router.push("/event/new") }} />
+        <ScreenTitle
+          title="Explore"
+          action={section === "events" ? { label: "Post an event", onPress: () => router.push("/event/new") } : undefined}
+        />
+        <ChipRow>
+          <Chip label="Made together" selected={section === "made"} onPress={() => setSection("made")} />
+          <Chip label="Events" selected={section === "events"} onPress={() => setSection("events")} />
+        </ChipRow>
+        {section === "made" ? (
+          <MadeTogether />
+        ) : (
+          <>
         <Text style={styles.intro}>
           Small shows, student performances, open mics, gallery nights. Post yours here.
         </Text>
@@ -165,6 +179,8 @@ export default function NightsScreen() {
               <NightCard key={n.id} night={n} showScene={scope === "all"} onPress={() => open(n.id)} />
             ))}
           </View>
+        )}
+          </>
         )}
       </ScrollView>
     </View>

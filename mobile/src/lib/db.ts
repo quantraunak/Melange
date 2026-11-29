@@ -36,6 +36,14 @@ export type CollabPost = {
   region?: string | null;
   is_remote?: boolean | null;
   finished_at?: string | null;
+  /** 33_project_teams.sql */
+  school_only?: boolean | null;
+  filled_at?: string | null;
+  last_activity_at?: string | null;
+  paused_at?: string | null;
+  finished_link?: string | null;
+  on_explore?: boolean | null;
+  owner_agreed_at?: string | null;
 };
 
 /** Open roles vocabulary. Order is display order in the picker. */
@@ -71,7 +79,7 @@ export const ROLES = [
 
 export const PAY_TYPES: { key: PayType; label: string; hint: string }[] = [
   { key: "paid", label: "Paid", hint: "Money: a day rate or a flat fee" },
-  { key: "tfp", label: "Trade", hint: "Everyone gets the photos or footage to use" },
+  { key: "tfp", label: "Unpaid", hint: "For your portfolio: everyone gets the work to show" },
   { key: "credit", label: "Credit", hint: "Your name on it and a tag" },
 ];
 
@@ -642,7 +650,7 @@ export async function createPost(
 
 /** PostgREST's wording when a column from 08_projects.sql is not there yet. */
 function isMissingProjectColumns(message: string): boolean {
-  const names = /(roles|project_start|project_end|pay_type|pay_types|region|is_remote|finished_at|reel_url)/i;
+  const names = /(roles|project_start|project_end|pay_type|pay_types|region|is_remote|finished_at|reel_url|school_only|on_explore|finished_link)/i;
   return names.test(message) && /(column|schema cache)/i.test(message);
 }
 
@@ -662,6 +670,9 @@ export async function updatePost(
       delete legacy.region;
       delete legacy.is_remote;
       delete legacy.finished_at;
+      delete legacy.school_only;
+      delete legacy.on_explore;
+      delete legacy.finished_link;
       if (patch.roles?.length) legacy.looking_for = patch.roles;
       if (patch.pay_type && !patch.compensation) legacy.compensation = patch.pay_type.toUpperCase();
       res = await supabase.from("collab_posts").update(legacy).eq("id", postId).select().single();

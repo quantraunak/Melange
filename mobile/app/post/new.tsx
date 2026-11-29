@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { colors, fonts, spacing, typography } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { trackEvent } from "@/lib/analytics";
-import { createPost, getProfile, profileGate, type Profile } from "@/lib/db";
+import { createPost, getProfile, profileGate, updatePost, type Profile } from "@/lib/db";
+import { saveSlots } from "@/lib/teams";
 
 export default function NewProjectsScreen() {
   const insets = useSafeAreaInsets();
@@ -78,7 +79,15 @@ export default function NewProjectsScreen() {
             compensation: v.compensation || undefined,
             media_urls: v.mediaUrls.length ? v.mediaUrls : undefined,
           });
+          // The spots and the school setting (33_project_teams.sql). The post
+          // is up either way; a failure here is said, not hidden.
+          let teamErr: string | null = null;
+          if (!error && created) {
+            teamErr = await saveSlots(created.id, v.spots);
+            if (v.schoolOnly && !teamErr) teamErr = (await updatePost(created.id, { school_only: true })).error;
+          }
           setBusy(false);
+          if (teamErr) return { error: `Posted, but the spots didn't save: ${teamErr} Open the project and tap Edit.` };
           if (!error) {
             trackEvent("post_created", {
               roles: v.roles.length,
