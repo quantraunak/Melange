@@ -52,7 +52,9 @@ export function HeartButton({
   const press = async () => {
     // Unknown state: do not guess. Pressing would be a coin flip between
     // adding and removing a heart.
-    if (inFlight.current || on === null) return;
+    // A heart is given once: no taking it back and hearting again, which
+    // read as hearting the same person over and over.
+    if (inFlight.current || on === null || on) return;
     inFlight.current = true;
     touched.current = true;
     setBusy(true);
@@ -73,11 +75,11 @@ export function HeartButton({
   return (
     <Pressable
       onPress={press}
-      disabled={on === null}
+      disabled={on !== false}
       hitSlop={10}
       accessibilityRole="button"
       accessibilityState={{ selected: on === true, disabled: on === null }}
-      accessibilityLabel={on ? "Remove heart" : "Heart"}
+      accessibilityLabel={on ? "Hearted" : "Heart"}
       style={({ pressed }) => [
         label ? styles.pill : styles.icon,
         on && label && styles.pillOn,

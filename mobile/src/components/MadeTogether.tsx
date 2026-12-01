@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { WholeImage } from "@/components/WholeImage";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { PhotoViewer } from "@/components/PhotoViewer";
+import { X } from "lucide-react-native";
 import { sized } from "@/lib/imageUrl";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, radii, spacing, typography } from "@/lib/theme";
@@ -15,6 +15,8 @@ type Made = {
   photo: string | null;
   credits: string;
   example?: boolean;
+  /** The longer story, shown when an example is opened. */
+  story?: string;
 };
 
 /**
@@ -29,6 +31,8 @@ const EXAMPLES: Made[] = [
     photo: "https://images.unsplash.com/photo-1767390649099-90a5e594e35d?w=1200&q=80&auto=format&fit=crop",
     credits: "Photo · Modeling · Styling",
     example: true,
+    story:
+      "A photographer wanted portraits for her portfolio, a model needed new photos, and a stylist wanted to test a look. They met on Melange, planned it in the project chat, and shot on a rooftop at golden hour. Everyone got the photos and credit.",
   },
   {
     id: "example-2",
@@ -37,6 +41,8 @@ const EXAMPLES: Made[] = [
     photo: "https://images.unsplash.com/photo-1632187981988-40f3cbaeef5e?w=1200&q=80&auto=format&fit=crop",
     credits: "Film · Acting · Music · Writing",
     example: true,
+    story:
+      "A writer had a five-page script. She found a director, two actors and someone to do sound. They shot over one weekend, edited for two, and put it online with credits for everyone.",
   },
   {
     id: "example-3",
@@ -45,6 +51,8 @@ const EXAMPLES: Made[] = [
     photo: "https://images.unsplash.com/photo-1761069234906-a7c77124f641?w=1200&q=80&auto=format&fit=crop",
     credits: "Photo · Styling",
     example: true,
+    story:
+      "Three photographers and two stylists picked a neighborhood, met at a coffee shop and walked for an afternoon. The stylists pulled outfits; the photographers turned it into a lookbook.",
   },
   {
     id: "example-4",
@@ -53,6 +61,8 @@ const EXAMPLES: Made[] = [
     photo: "https://images.unsplash.com/photo-1636023730877-233b9237d4ec?w=1200&q=80&auto=format&fit=crop",
     credits: "Styling · Photo · Modeling",
     example: true,
+    story:
+      "A makeup artist building her portfolio posted a project for a photographer and a model. One afternoon in a studio gave all three new work to show.",
   },
 ];
 
@@ -64,7 +74,7 @@ const EXAMPLES: Made[] = [
 export function MadeTogether() {
   const router = useRouter();
   const [rows, setRows] = useState<Made[]>([]);
-  const [viewing, setViewing] = useState<string | null>(null);
+  const [open, setOpen] = useState<Made | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -72,7 +82,7 @@ export function MadeTogether() {
       (async () => {
         const { data: posts, error } = await supabase
           .from("collab_posts")
-          .select("id, title, description, media_urls, owner_id, finished_at")
+          .select("*")
           .not("finished_at", "is", null)
           .eq("on_explore", true)
           .order("finished_at", { ascending: false })
@@ -92,7 +102,8 @@ export function MadeTogether() {
           posts.map((p) => ({
             id: p.id as string,
             title: p.title as string,
-            description: (p.description as string | null) ?? null,
+            // The story the team wrote when they finished, else the project's description.
+            description: ((p.finished_story as string | null) ?? null) || ((p.description as string | null) ?? null),
             photo: ((p.media_urls as string[] | null) ?? [])[0] ?? null,
             credits: [
               name.get(p.owner_id as string),
@@ -118,20 +129,40 @@ export function MadeTogether() {
       {all.map((m) => (
         <Pressable
           key={m.id}
-          onPress={() => (m.example ? (m.photo ? setViewing(m.photo) : undefined) : router.push({ pathname: "/post/[id]", params: { id: m.id } }))}
+          onPress={() => (m.example ? setOpen(m) : router.push({ pathname: "/post/[id]", params: { id: m.id } }))}
           style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
           accessibilityRole="button"
         >
-          {m.photo ? <Image source={{ uri: sized(m.photo, 600, 450) }} style={styles.photo} contentFit="cover" /> : null}
+          {m.photo ? <WholeImage uri={sized(m.photo, 900, 900) ?? m.photo} style={styles.photo} /> : null}
           <View style={styles.body}>
             {m.example ? <Text style={styles.example}>Example</Text> : null}
             <Text style={styles.title}>{m.title}</Text>
-            {m.description ? <Text style={styles.desc}>{m.description}</Text> : null}
+            {m.description ? (
+              <Text style={styles.desc} numberOfLines={3}>
+                {m.description}
+              </Text>
+            ) : null}
+            <Text style={styles.more}>Read the story</Text>
             {m.credits ? <Text style={styles.credits}>{m.example ? m.credits : `Made by ${m.credits}`}</Text> : null}
           </View>
         </Pressable>
       ))}
-      <PhotoViewer photos={viewing ? [viewing] : []} index={viewing ? 0 : null} onClose={() => setViewing(null)} />
+      <Modal visible={!!open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(null)}>
+        {open ? (
+          <ScrollView contentContainerStyle={styles.sheet}>
+            <View style={styles.sheetHead}>
+              <Text style={styles.example}>Example</Text>
+              <Pressable onPress={() => setOpen(null)} hitSlop={12} accessibilityLabel="Close">
+                <X size={22} color={colors.text} />
+              </Pressable>
+            </View>
+            {open.photo ? <WholeImage uri={open.photo} style={styles.sheetPhoto} /> : null}
+            <Text style={styles.title}>{open.title}</Text>
+            <Text style={styles.credits}>{open.credits}</Text>
+            <Text style={styles.storyText}>{open.story ?? open.description}</Text>
+          </ScrollView>
+        ) : null}
+      </Modal>
     </View>
   );
 }
@@ -152,4 +183,9 @@ const styles = StyleSheet.create({
   title: { ...typography.title, color: colors.text },
   desc: { ...typography.body, color: colors.textSecondary },
   credits: { ...typography.caption, fontFamily: fonts.semibold, color: colors.text },
+  more: { ...typography.caption, fontFamily: fonts.semibold, color: colors.brandText, marginTop: 2 },
+  sheet: { padding: spacing.lg, gap: spacing.md },
+  sheetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  sheetPhoto: { width: "100%", aspectRatio: 4 / 5, borderRadius: radii.lg },
+  storyText: { ...typography.body, color: colors.text },
 });

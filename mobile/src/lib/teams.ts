@@ -147,6 +147,7 @@ export const agreeToPlan = (postId: string) => rpc("agree_to_team_plan", { p_pos
 export const setCreditVisible = (postId: string, visible: boolean) => rpc("set_credit_visible", { p_post: postId, p_visible: visible });
 export const finishProject = (postId: string, link: string | null, onExplore: boolean) =>
   rpc("finish_project", { p_post: postId, p_link: link, p_on_explore: onExplore });
+export const setProjectStory = (postId: string, story: string) => rpc("set_project_story", { p_post: postId, p_story: story });
 export const stillLooking = (postId: string, yes: boolean) => rpc("still_looking", { p_post: postId, p_yes: yes });
 export const reviewTeammate = (postId: string, userId: string, rating: number, note: string | null) =>
   rpc("review_teammate", { p_post: postId, p_user: userId, p_rating: rating, p_note: note });

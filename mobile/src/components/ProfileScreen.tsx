@@ -280,15 +280,18 @@ export function ProfileScreen({
     <SafeAreaView style={styles.safe} edges={["top"]}>
       {header}
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: spacing.xxxl + bottomPad }]}>
-        <View style={styles.identity}>
+        {/* The photo, big: a profile is a person first. */}
+        {profile.avatar_url ? (
           <Pressable
-            onPress={() => (profile.avatar_url ? setAvatarOpen(true) : undefined)}
-            disabled={!profile.avatar_url}
+            onPress={() => setAvatarOpen(true)}
             accessibilityRole="imagebutton"
             accessibilityLabel={`${profile.name}'s photo, full screen`}
           >
-            <Avatar creator={{ name: profile.name, avatar_url: profile.avatar_url }} size="xl" />
+            <Image source={{ uri: sized(profile.avatar_url, 800, 800) }} style={styles.hero} contentFit="cover" transition={160} />
           </Pressable>
+        ) : null}
+        <View style={styles.identity}>
+          {profile.avatar_url ? null : <Avatar creator={{ name: profile.name, avatar_url: null }} size="xl" />}
           <PhotoViewer
             photos={profile.avatar_url ? [profile.avatar_url] : []}
             index={avatarOpen ? 0 : null}
@@ -314,6 +317,10 @@ export function ProfileScreen({
               </Text>
             ) : null}
             {badgeLine(profile, inviter) ? <Text style={styles.badge}>{badgeLine(profile, inviter)}</Text> : null}
+            {/* A school someone typed in without a school email: shown, not "verified". */}
+            {profile.school && profile.badge !== "student" && profile.badge !== "alum" ? (
+              <Text style={styles.city}>{profile.school}</Text>
+            ) : null}
             <RatingLine trust={trust} />
           </View>
         </View>
@@ -578,6 +585,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: GUTTER, paddingBottom: spacing.xxxl },
 
   identity: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  hero: { width: "100%", aspectRatio: 1, borderRadius: radii.lg, backgroundColor: colors.surfaceSunken, marginBottom: spacing.lg },
   name: { ...typography.display2, color: colors.text },
   cityRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs },
   city: { ...typography.caption, color: colors.textSecondary },

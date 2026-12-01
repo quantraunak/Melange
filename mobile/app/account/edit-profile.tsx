@@ -176,7 +176,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     setError(null);
 
-    if (hasSchool && `${school.trim()}|${graduated ? "alum" : "student"}|${gradYear}` !== savedSchool) {
+    if (`${school.trim()}|${graduated ? "alum" : "student"}|${gradYear}` !== savedSchool) {
       const sErr = await setSchool(school.trim(), graduated, gradYear ? Number(gradYear) : null);
       if (sErr) {
         setSaving(false);
@@ -288,8 +288,9 @@ export default function EditProfileScreen() {
               />
             </Field>
 
-            {hasSchool ? (
-              <Field label="School">
+            {/* Everyone can add a school; only a school email makes it "Verified". */}
+            {true ? (
+              <Field label={hasSchool ? "School" : "School (optional)"}>
                 <ChipRow>
                   <Chip label="Current student" size="sm" selected={graduated === false} onPress={() => setGraduated(false)} />
                   <Chip label="Graduate" size="sm" selected={graduated === true} onPress={() => setGraduated(true)} />

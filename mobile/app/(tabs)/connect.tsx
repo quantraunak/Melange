@@ -7,12 +7,11 @@ import * as Haptics from "expo-haptics";
 import { Lightbulb, Plus } from "lucide-react-native";
 import { DiscoverFilters, NO_FILTERS, passes, useDiscoverPrefs, type OwnerInfo } from "@/components/DiscoverFilters";
 import { toCategory } from "@/lib/categories";
-import { spotsLine, type Slot } from "@/lib/teams";
+import { slotLabel, spotsLine, type Slot } from "@/lib/teams";
 import { supabase } from "@/lib/supabase";
 
 import { MatchCelebration } from "@/components/MatchCelebration";
 import {
-  personCard,
   SwipeCard,
   SwipeCardBehind,
   type DeckCard,
@@ -77,7 +76,7 @@ export default function DiscoverScreen() {
 
   const [posts, setPosts] = useState<PostWithCreator[]>([]);
   /** People from my scene, dealt after the last project. */
-  const [people, setPeople] = useState<ScenePerson[]>([]);
+  const [, setPeople] = useState<ScenePerson[]>([]);
   /**
    * Whether the people request has answered at least once. Until it has, an
    * empty deck is still loading: saying "all caught up" and then dealing
@@ -117,6 +116,7 @@ export default function DiscoverScreen() {
 
   const [lastSwipe, setLastSwipe] = useState<{ post: DeckCard; dir: SwipeDir } | null>(null);
   const [rewinding, setRewinding] = useState(false);
+  const [swipedOnce, setSwipedOnce] = useState(false);
 
   // True while going back through earlier posts, so the reload on focus
   // doesn't send them back to the first card.
@@ -210,7 +210,7 @@ export default function DiscoverScreen() {
   }, [userId]);
 
   // Each project's spots and team, for its card (33_project_teams.sql).
-  const [teams, setTeams] = useState<Record<string, Pick<DeckCard, "spotsLine" | "team">>>({});
+  const [teams, setTeams] = useState<Record<string, Pick<DeckCard, "spotsLine" | "team" | "openRoles">>>({});
   useEffect(() => {
     const ids = posts.map((p) => p.id).filter((id) => !(id in teams));
     if (!ids.length) return;
@@ -235,9 +235,17 @@ export default function DiscoverScreen() {
               .filter((m) => m.post_id === id)
               .map((m) => ({ ...(m as { user_id: string; slot_id: string | null }), status: "joined" as const, note: null, agreed_at: null, credit_visible: true, name: (person.get(m.user_id as string)?.name as string) ?? "Someone", handle: null, avatar_url: (person.get(m.user_id as string)?.avatar_url as string | null) ?? null })),
           };
+          const label = (slotId: string | null) => {
+            const sl = team.slots.find((x) => x.id === slotId);
+            return sl ? slotLabel(sl) : undefined;
+          };
           next[id] = {
             spotsLine: spotsLine(team) || undefined,
-            team: team.members.map((m) => ({ user_id: m.user_id, name: m.name, avatar_url: m.avatar_url })),
+            team: team.members.map((m) => ({ user_id: m.user_id, name: m.name, avatar_url: m.avatar_url, role: label(m.slot_id) })),
+            openRoles: team.slots
+              .map((sl) => ({ sl, left: sl.count - team.members.filter((m) => m.slot_id === sl.id).length }))
+              .filter((x) => x.left > 0)
+              .map((x) => (x.left > 1 ? `${x.left} ${slotLabel(x.sl)}` : slotLabel(x.sl))),
           };
         }
         return next;
@@ -249,8 +257,10 @@ export default function DiscoverScreen() {
   }, [posts, teams]);
 
   const deck = useMemo<DeckCard[]>(
-    () => (replay ? replay.cards : [...posts.map((p) => ({ ...p, ...(teams[p.id] ?? {}) })), ...people.map(personCard)]),
-    [replay, posts, people, teams]
+    // Projects only: swiping is for joining projects. People are found by
+    // name or @username in "Looking for", or from a project's team.
+    () => (replay ? replay.cards : posts.map((p) => ({ ...p, ...(teams[p.id] ?? {}) }))),
+    [replay, posts, teams]
   );
 
   // Owners' school and badge, read once per batch of projects.
@@ -297,6 +307,9 @@ export default function DiscoverScreen() {
    */
   const handleSwipe = useCallback(
     async (dir: SwipeDir) => {
+      // The top card (post or notifications ask) gets out of the way once
+      // you start swiping, so it never hangs over the cards.
+      setSwipedOnce(true);
       // The card has already started flying off by the time this runs (both
       // the finger and the buttons start the fly-off first). Any return that
       // does not advance the deck must bring it back, or the card stays
@@ -473,7 +486,10 @@ export default function DiscoverScreen() {
     setRewinding(false);
   }, [lastSwipe, rewinding, swiping, tx]);
 
-  const topInset = insets.top;
+  // A solid band at the top holds the bars and buttons; the card's photo
+  // starts below it, so the bars never sit half on white, half on a photo.
+  const BAND = 64;
+  const topInset = insets.top + BAND;
 
   return (
     <View style={styles.root}>
@@ -574,9 +590,8 @@ export default function DiscoverScreen() {
         )}
       </View>
 
-      {/* Floating controls: search and post, top right. Sit below the image
-          segments so the two bands never overlap. */}
-      <View style={[styles.topControls, { top: topInset + 26 }]} pointerEvents="box-none">
+      <View style={[styles.band, { height: topInset }]} pointerEvents="none" />
+      <View style={[styles.topControls, { top: insets.top + 10 }]} pointerEvents="box-none">
         <DiscoverFilters prefs={prefs} onChange={setPrefs} mySchool={myProfile?.school ?? null} />
         <GlassButton accessibilityLabel="Project ideas" onPress={() => router.push("/ideas")} size={44}>
           <Lightbulb size={18} color={colors.text} strokeWidth={1.75} />
@@ -586,7 +601,7 @@ export default function DiscoverScreen() {
         </GlassButton>
       </View>
 
-      <View style={[styles.errorSlot, { top: topInset + 76 }]} pointerEvents="box-none">
+      <View style={[styles.errorSlot, { top: topInset + 8 }]} pointerEvents="box-none">
         <ErrorBanner message={error} />
       </View>
 
@@ -595,7 +610,7 @@ export default function DiscoverScreen() {
           covered the X and heart, so after one refused like the deck had no
           buttons left. */}
       {gateLine ? (
-        <View style={[styles.gateSlot, { top: topInset + 78 }]} pointerEvents="box-none">
+        <View style={[styles.gateSlot, { top: topInset + 10 }]} pointerEvents="box-none">
           <Glass style={styles.gate} elevated>
             <Text style={styles.gateLine}>{gateLine}</Text>
             <Pressable onPress={() => router.push("/account/edit-profile")} hitSlop={10}>
@@ -603,7 +618,7 @@ export default function DiscoverScreen() {
             </Pressable>
           </Glass>
         </View>
-      ) : userId ? (
+      ) : userId && !swipedOnce ? (
         /**
          * Offered from the first visit, not after the first like. Waiting for
          * a like meant most people never saw it: on 2026-10-20 only 3 of 13
@@ -629,15 +644,15 @@ export default function DiscoverScreen() {
           <FirstPostNudge
             posted={posted}
             userId={userId}
-            top={topInset + 78}
+            top={topInset + 10}
             after={
-              <View style={[styles.gateSlot, { top: topInset + 78 }]} pointerEvents="box-none">
+              <View style={[styles.gateSlot, { top: topInset + 10 }]} pointerEvents="box-none">
                 <PushPrimer userId={userId} card />
               </View>
             }
           />
         ) : (
-          <View style={[styles.gateSlot, { top: topInset + 78 }]} pointerEvents="box-none">
+          <View style={[styles.gateSlot, { top: topInset + 10 }]} pointerEvents="box-none">
             <PushPrimer userId={userId} card />
           </View>
         )
@@ -674,6 +689,15 @@ const styles = StyleSheet.create({
   searchInput: { borderWidth: 0, backgroundColor: "transparent" },
 
   errorSlot: { position: "absolute", left: GUTTER, right: GUTTER },
+  band: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.bg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
 
   empty: { paddingVertical: 40, alignItems: "flex-start", gap: 10 },
   emptyTitle: { ...typography.display2 },
