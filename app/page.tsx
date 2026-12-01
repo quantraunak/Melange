@@ -132,7 +132,7 @@ export default async function MarketingHome() {
             </div>
 
             <p className="mt-6 text-sm text-muted-ink">
-              Free on iPhone. No ads. For California students and recent grads, and people they invite.
+              Free on iPhone. No ads. For California artists.
             </p>
           </div>
 

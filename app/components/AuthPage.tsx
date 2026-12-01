@@ -158,6 +158,17 @@ export default function AuthPage() {
           },
         },
       });
+      // Already have an account with this email: say so and point to sign in.
+      const alreadyThere =
+        (error && /already (registered|been registered|exists)/i.test(error.message)) ||
+        (!error && data.user && (data.user.identities?.length ?? 1) === 0);
+      if (alreadyThere) {
+        setSignupError(null);
+        setLoginForm((f) => ({ ...f, email }));
+        setActiveTab("login");
+        setLoginError("You already have an account with that email. Sign in, or tap Forgot password to reset it.");
+        return;
+      }
       if (error) {
         setSignupError(/database error/i.test(error.message) ? check?.message ?? error.message : error.message);
         return;
@@ -323,7 +334,7 @@ export default function AuthPage() {
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4">
                 <p className="text-sm text-gray-600">
-                  For California students and recent grads. Students, use your school email. Invited by a
+                  For California artists. Students, use your school email. Invited by a
                   friend? Use the email they invited, or their invite code.
                 </p>
                 <div>

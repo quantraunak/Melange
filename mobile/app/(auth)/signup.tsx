@@ -103,12 +103,28 @@ export default function Signup() {
         },
       });
       if (err || !data.session) clearFreshSignup();
+      // Already have an account with this email? Supabase says so as an
+      // error, or (with email confirmation on) as a user with no identities.
+      const alreadyThere =
+        (err && /already (registered|been registered|exists)/i.test(err.message)) ||
+        (!err && data.user && (data.user.identities?.length ?? 1) === 0);
+      if (alreadyThere) {
+        Alert.alert(
+          "You already have an account",
+          `${cleanEmail} is already on Melange. Sign in, or reset your password if you forgot it.`,
+          [
+            { text: "Forgot password", onPress: () => router.replace("/(auth)/forgot-password") },
+            { text: "Sign in", style: "default", onPress: () => router.replace("/(auth)/login") },
+          ]
+        );
+        return;
+      }
       if (err) {
         // The database's refusal arrives as a generic error; join_check above
         // normally catches it first.
         setError(
           /database error/i.test(err.message)
-            ? "Melange is for California students and recent grads. Sign up with your school email, or ask someone on Melange to invite you."
+            ? "Melange is for California artists. Sign up with your school email, or ask someone on Melange to invite you."
             : err.message
         );
         return;
@@ -145,7 +161,7 @@ export default function Signup() {
           <Logo size={40} />
           <Text style={styles.title}>Join Melange ✨</Text>
           <Text style={styles.subtitle}>
-            For California students and recent grads. Students, use your school email. Invited by a
+            For California artists. Students, use your school email. Invited by a
             friend? Use the email they invited, or paste their link below.
           </Text>
         </View>
