@@ -32,7 +32,7 @@ const SLIDES: Slide[] = [
     step: "Melange",
     title: "Make it together.",
     body:
-      "Melange is where California artists team up on projects: photo shoots, short films, music, zines and more. Collaboration means nobody has to pay. Put your skills together and build something great.",
+      "Melange is where California artists team up on projects: short films, music videos, book illustrations, modeling for small brands and more. Collaboration means nobody has to pay. Put your skills together and build something great.",
   },
   {
     key: "swipe",
