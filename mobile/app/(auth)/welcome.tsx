@@ -30,30 +30,30 @@ const SLIDES: Slide[] = [
   {
     key: "intro",
     step: "Melange",
-    title: "Find your next collaborator.",
+    title: "Make it together.",
     body:
-      "Photographers, models, stylists, musicians and filmmakers in your city, finding each other through the work.",
+      "Melange is where California artists team up on projects: short films, music videos, book illustrations, modeling for small brands and more. Collaboration means nobody has to pay. Put your skills together and build something great.",
   },
   {
     key: "swipe",
     step: "01 · Projects",
-    title: "Post a project. Swipe to join one.",
+    title: "Grow your portfolio.",
     body:
-      "Say what you're making and who you need on it. Swipe right on the ones you want in on. Nobody's inbox fills up.",
+      "Swipe through projects and join the ones you're into, or post your own idea and list who you need.",
   },
   {
     key: "match",
-    step: "02 · Hands up",
-    title: "See who's into your work.",
+    step: "02 · Your team",
+    title: "Team up and make it.",
     body:
-      "See who liked your project or hearted your work, and write back. Cold messages need a real profile and are capped at five a day.",
+      "Talk it through in your project chat, agree on who does what, and make it happen.",
   },
   {
     key: "ready",
-    step: "03 · Showcase",
-    title: "Make something together.",
+    step: "03 · Credit",
+    title: "Get credit.",
     body:
-      "Post the finished shoot and credit everyone who made it. Sign up takes a minute.",
+      "Finish it, show it off on Explore, and everyone on the team gets credit.",
   },
 ];
 
