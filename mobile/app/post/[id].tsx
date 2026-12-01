@@ -3,13 +3,14 @@ import {
   ActivityIndicator,
   Dimensions,
   FlatList,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { Image } from "expo-image";
+import { WholeImage } from "@/components/WholeImage";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -250,7 +251,7 @@ export default function ProjectDetailScreen() {
               showsHorizontalScrollIndicator={false}
               renderItem={({ item, index: i }) => (
                 <Pressable onPress={() => setViewing(i)} accessibilityLabel="Open photo full screen">
-                  <Image source={{ uri: item }} style={styles.heroImg} contentFit="cover" />
+                  <WholeImage uri={item} style={styles.heroImg} />
                 </Pressable>
               )}
             />
@@ -274,6 +275,18 @@ export default function ProjectDetailScreen() {
           ) : null}
           {post.media_urls?.length ? <Text style={styles.title}>{post.title}</Text> : null}
           {post.description ? <Text style={styles.logline}>{post.description}</Text> : null}
+          {/* Finished: the story the team wrote, and the link to the work. */}
+          {post.finished_at && (post.finished_story || post.finished_link) ? (
+            <View style={styles.story}>
+              <Text style={styles.eyebrow}>The story</Text>
+              {post.finished_story ? <Text style={styles.storyText}>{post.finished_story}</Text> : null}
+              {post.finished_link ? (
+                <Pressable onPress={() => Linking.openURL(/^https?:\/\//.test(post.finished_link ?? "") ? post.finished_link! : `https://${post.finished_link}`).catch(() => {})}>
+                  <Text style={styles.storyLink}>See the finished work</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
           <View style={styles.facts}>
             {roles.length ? (
@@ -538,6 +551,9 @@ const styles = StyleSheet.create({
   gateLine: { ...typography.caption, flex: 1, fontFamily: fonts.semibold, color: colors.accentInk },
   gateAction: { ...typography.caption, fontFamily: fonts.semibold, color: colors.brandText },
   members: { gap: 8 },
+  story: { gap: 6 },
+  storyText: { ...typography.body, color: colors.text },
+  storyLink: { ...typography.body, fontFamily: fonts.semibold, color: colors.brandText },
   memberRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   memberWho: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   memberName: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },

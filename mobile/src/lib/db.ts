@@ -42,6 +42,8 @@ export type CollabPost = {
   last_activity_at?: string | null;
   paused_at?: string | null;
   finished_link?: string | null;
+  /** 35_story_and_school.sql */
+  finished_story?: string | null;
   on_explore?: boolean | null;
   owner_agreed_at?: string | null;
 };

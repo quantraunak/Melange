@@ -47,7 +47,9 @@ export type DeckCard = PostWithCreator & {
   ownerBadge?: string | null;
   /** A project card: "2 of 3 spots filled: still need 1 Photo", and who's on it. */
   spotsLine?: string;
-  team?: { user_id: string; name: string; avatar_url: string | null }[];
+  team?: { user_id: string; name: string; avatar_url: string | null; role?: string }[];
+  /** Roles still open, one entry per open spot type: "Photo", "2 Art". */
+  openRoles?: string[];
 };
 
 /** A person, shaped as a card: their photos above, name and what they do on the plate. */
@@ -111,13 +113,18 @@ function Poster({
     // past its native width, which visibly softens the photograph.
     <View style={styles.poster}>
       {uri ? (
-        <Image
-          source={{ uri }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={160}
-          cachePolicy="memory-disk"
-        />
+        <>
+          {/* The whole photo, never cropped: a blurred copy fills the space
+              around it instead of cutting the picture to fit the screen. */}
+          <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} cachePolicy="memory-disk" />
+          <Image
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            transition={160}
+            cachePolicy="memory-disk"
+          />
+        </>
       ) : (
         // No photo: the title, set large on paper. Never a stand-in graphic.
         <View style={styles.placeholder}>
@@ -174,7 +181,6 @@ function Plate({
   // On a project, the chip on top is what the poster IS; who they need is a
   // line under the title. As chips on top, people read the roles they were
   // looking for as the poster's own job.
-  const ownRole = post.creator.role && post.creator.role !== "other" ? post.creator.role : null;
   const lookingFor = post.isPerson ? post.personSeeks ?? [] : roles;
   const press = usePressScale("card", { haptic: false });
   const interactive = !!onLike;
@@ -203,9 +209,12 @@ function Plate({
                     ))}
                   </ChipRow>
                 ) : null
-              ) : ownRole ? (
+              ) : post.openRoles?.length ? (
+                // A project card is about the project: which roles are open.
                 <ChipRow style={styles.chips}>
-                  <Chip label={ownRole} size="sm" tone="accent" />
+                  {post.openRoles.slice(0, 4).map((r) => (
+                    <Chip key={r} label={`Open: ${r}`} size="sm" tone="accent" />
+                  ))}
                 </ChipRow>
               ) : null}
 
@@ -235,7 +244,7 @@ function Plate({
                     <Avatar key={m.user_id} creator={m} size="xs" />
                   ))}
                   <Text style={styles.teamText} numberOfLines={1}>
-                    {post.team.map((m) => m.name.split(" ")[0]).join(", ")} on the team
+                    {post.team.map((m) => `${m.name.split(" ")[0]}${m.role ? ` (${m.role})` : ""}`).join(", ")} on the team
                   </Text>
                 </View>
               ) : null}

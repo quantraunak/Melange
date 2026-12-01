@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { WholeImage } from "@/components/WholeImage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -391,7 +391,7 @@ export default function EventScreen() {
         {/* A real cover or none: without one, the title in the serif is the cover. */}
         {event.cover_url ? (
           <Pressable onPress={() => setCoverOpen(true)} accessibilityRole="imagebutton" accessibilityLabel="Open photo full screen">
-            <Image source={{ uri: event.cover_url }} style={styles.cover} />
+            <WholeImage uri={event.cover_url} style={styles.cover} />
           </Pressable>
         ) : null}
         <PhotoViewer

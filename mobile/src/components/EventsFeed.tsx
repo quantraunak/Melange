@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { WholeImage } from "@/components/WholeImage";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { CalendarX, Check, MapPin, MessageCircle, Plus, Star, Users, X } from "lucide-react-native";
@@ -381,7 +382,7 @@ function EventCard({
           accessibilityRole="button"
           accessibilityLabel={`${event.title}, details and who's going`}
         >
-          <Image source={{ uri: event.cover_url }} style={styles.coverImg} />
+          <WholeImage uri={event.cover_url} style={styles.coverImg} />
         </Pressable>
       ) : null}
 

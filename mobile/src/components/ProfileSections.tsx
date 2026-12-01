@@ -23,7 +23,8 @@ import type { Profile, ProfileTrust } from "@/lib/db";
  * tables and the actions on them differ between your page and someone else's.
  */
 
-const TILE = (Dimensions.get("window").width - GUTTER * 2 - spacing.sm * 2) / 3;
+// Two across: big enough to see the work.
+const TILE = (Dimensions.get("window").width - GUTTER * 2 - spacing.sm) / 2;
 /** Photographs of people are portrait; a 4:5 tile keeps the figure whole. */
 const TILE_H = Math.round((TILE * 5) / 4);
 
@@ -116,7 +117,8 @@ export function ProfileAbout({ profile, emptyHint }: { profile: Profile; emptyHi
 
       {empty && emptyHint ? <Text style={styles.muted}>{emptyHint}</Text> : null}
 
-      {roles.length ? (
+      {/* The old role chips, only for profiles without "I make" yet. */}
+      {roles.length && !profile.makes?.length ? (
         <View style={styles.chips}>
           {roles.map((r) => (
             <Chip key={r} label={r} size="sm" />

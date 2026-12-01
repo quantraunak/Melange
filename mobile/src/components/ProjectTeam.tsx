@@ -22,7 +22,7 @@ import {
   pickForProject,
   projectUrl,
   removeFromProject,
-  requestToJoin,
+  setProjectStory,
   reviewTeammate,
   setCreditVisible,
   slotLabel,
@@ -111,13 +111,6 @@ export function ProjectTeam({
   const share = () =>
     Share.share({ message: `${post.title} on Melange: ${projectUrl(post.id)}` }).catch(() => {});
 
-  const ask = (slotId: string) => {
-    if (!userId) return;
-    Alert.alert("Ask to join?", `${ownerName.split(" ")[0]} picks who joins. You'll get a notification if you're picked.`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Ask", onPress: () => act(() => requestToJoin(slotId)) },
-    ]);
-  };
 
   return (
     <View style={styles.wrap}>
@@ -135,7 +128,16 @@ export function ProjectTeam({
       ) : null}
 
       {/* The team and its spots */}
-      <Text style={styles.eyebrow}>{finished ? "Made by" : filled ? "The team · in progress" : "The team"}</Text>
+      <Text style={styles.eyebrow}>
+        {finished ? "Made by" : filled ? (isOwner ? "Your team · in progress" : "The team · in progress") : isOwner ? "Your team and open spots" : "The team"}
+      </Text>
+      {isOwner && !finished && !team.slots.length ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>No spots yet</Text>
+          <Text style={styles.muted}>Add who you need (like 1 Photo, 2 Art) so people can see what&apos;s open and you can invite them.</Text>
+          <Button title="Add spots" variant="outline" onPress={() => router.push({ pathname: "/post/edit/[id]", params: { id: post.id } })} />
+        </View>
+      ) : null}
       {line && !finished ? <Text style={styles.spots}>{line}</Text> : null}
 
       <PersonRow name={isOwner ? "You" : ownerName} sub="Posted it" onPress={() => router.push({ pathname: "/profile/[userId]", params: { userId: post.owner_id } })} />
@@ -169,8 +171,18 @@ export function ProjectTeam({
                   {slotLeft(team, s.id)} open · {slotLabel(s)}
                 </Text>
                 {!isOwner && !me ? (
-                  <Pressable onPress={() => ask(s.id)} disabled={busy} style={styles.smallBtn} accessibilityRole="button">
-                    <Text style={styles.smallBtnText}>Ask to join</Text>
+                  // People talk it over first; the poster then invites them to the spot.
+                  <Pressable
+                    onPress={() =>
+                      router.push({
+                        pathname: "/message/[userId]",
+                        params: { userId: post.owner_id, origin: "project", originId: post.id, about: `${post.title}: the ${slotLabel(s)} spot` },
+                      })
+                    }
+                    style={styles.smallBtn}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.smallBtnText}>Message about this spot</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -374,8 +386,9 @@ export function ProjectTeam({
       <FinishSheet
         visible={finishing}
         onClose={() => setFinishing(false)}
-        onFinish={async (link, onExplore) => {
-          const err = await finishProject(post.id, link, onExplore);
+        onFinish={async (link, onExplore, story) => {
+          let err = await finishProject(post.id, link, onExplore);
+          if (!err && story.trim()) err = await setProjectStory(post.id, story);
           if (!err) {
             setFinishing(false);
             load();
@@ -559,7 +572,9 @@ function AddPeopleSheet({
               />
             ))
           ) : (
-            <Text style={styles.muted}>Every spot is taken. Add a spot by editing the project.</Text>
+            <Text style={styles.muted}>
+              {team.slots.length ? "Every spot is taken." : "This project has no spots yet."} Add one by tapping Edit project.
+            </Text>
           )}
           <Pressable onPress={() => setWho(null)} hitSlop={8}>
             <Text style={styles.link}>Back</Text>
@@ -606,8 +621,9 @@ function FinishSheet({
 }: {
   visible: boolean;
   onClose: () => void;
-  onFinish: (link: string | null, onExplore: boolean) => Promise<string | null>;
+  onFinish: (link: string | null, onExplore: boolean, story: string) => Promise<string | null>;
 }) {
+  const [story, setStory] = useState("");
   const [link, setLink] = useState("");
   const [onExplore, setOnExplore] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -617,13 +633,20 @@ function FinishSheet({
         It comes off Discover, and everyone on the team can review each other. Add photos of the finished work by
         editing the project.
       </Text>
+      <TextArea
+        value={story}
+        onChangeText={setStory}
+        placeholder="Tell the story: what you made, who did what, how it went"
+        numberOfLines={5}
+        maxLength={2000}
+      />
       <Input value={link} onChangeText={setLink} placeholder="Link to the finished work (optional)" autoCapitalize="none" keyboardType="url" />
       <View style={styles.switchRow}>
         <Text style={[styles.body, { flex: 1 }]}>Show it on Explore, in Made together</Text>
         <Switch value={onExplore} onValueChange={setOnExplore} />
       </View>
       <ErrorBanner message={err} />
-      <Button title="Finished" variant="primary" onPress={async () => setErr(await onFinish(link.trim() || null, onExplore))} />
+      <Button title="Finished" variant="primary" onPress={async () => setErr(await onFinish(link.trim() || null, onExplore, story))} />
     </SheetShell>
   );
 }
