@@ -49,6 +49,11 @@ let shownThisLaunch = false;
 
 const offKey = (userId: string) => `post-reminder-off:${userId}`;
 
+/** "I'm only looking for projects": the post reminder never shows again. */
+export function turnOffPostReminder(userId: string): void {
+  AsyncStorage.setItem(offKey(userId), "1").catch(() => {});
+}
+
 /**
  * The one reminder to post a project (there used to be a popup and a card).
  * It shows until you post, or until you tap "I'm only looking for projects",

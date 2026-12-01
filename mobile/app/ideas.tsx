@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { CATEGORIES, type CategoryId } from "@/lib/categories";
 import { getProfile } from "@/lib/db";
 import { IDEAS } from "@/lib/ideas";
+import { turnOffPostReminder } from "@/components/FirstPostNudge";
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 
 /**
@@ -63,9 +64,20 @@ export default function IdeasScreen() {
         ) : null}
       </ScrollView>
       <View style={styles.footer}>
+        {/* Posting is a choice: now, never, or later (the reminder asks again). */}
         <Button title="Post a project" variant="primary" size="lg" fullWidth onPress={() => router.replace("/post/new")} />
+        <Pressable
+          onPress={() => {
+            if (userId) turnOffPostReminder(userId);
+            router.replace("/(tabs)/connect");
+          }}
+          hitSlop={8}
+          style={styles.more}
+        >
+          <Text style={styles.moreText}>I&apos;m just looking for projects</Text>
+        </Pressable>
         <Pressable onPress={() => router.replace("/(tabs)/connect")} hitSlop={8} style={styles.more}>
-          <Text style={styles.moreText}>Find people on Discover</Text>
+          <Text style={styles.later}>Maybe later</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -89,6 +101,7 @@ const styles = StyleSheet.create({
   cat: { ...typography.bodyStrong, fontFamily: fonts.semibold, color: colors.text },
   idea: { ...typography.body, color: colors.text },
   more: { alignSelf: "center", paddingVertical: spacing.sm },
+  later: { ...typography.body, color: colors.textSecondary },
   moreText: { ...typography.body, fontFamily: fonts.semibold, color: colors.brandText },
   footer: { paddingHorizontal: GUTTER, paddingBottom: spacing.md, gap: spacing.xs },
 });
