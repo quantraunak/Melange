@@ -324,7 +324,7 @@ BEGIN
       'That invite has been used, canceled or has expired, or it was sent to a different email. Ask your friend for a new one.');
   END IF;
   RETURN jsonb_build_object('ok', false, 'message',
-    'Melange is for California students and recent grads. Sign up with your school email, or ask someone on Melange to invite you.');
+    'Melange is for California artists. Sign up with your school email, or ask someone on Melange to invite you.');
 END;
 $$;
 REVOKE ALL ON FUNCTION public.join_check(TEXT, TEXT) FROM PUBLIC;
@@ -578,7 +578,7 @@ BEGIN
     v_sname := v_inv.school;
     v_year  := v_inv.grad_year;
   ELSE
-    RAISE EXCEPTION 'Melange is for California students and recent grads. Sign up with your school email, or ask someone on Melange to invite you.';
+    RAISE EXCEPTION 'Melange is for California artists. Sign up with your school email, or ask someone on Melange to invite you.';
   END IF;
 
   IF (v_meta ->> 'grad_year') ~ '^\d{4}$' THEN

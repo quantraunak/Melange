@@ -112,7 +112,7 @@ export default async function JoinPage({
               Join Melange
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-muted-ink">
-              Melange is for California students and recent grads. Sign up with your school
+              Melange is for California artists. Sign up with your school
               email, or with an invite from someone already on Melange.
             </p>
             <div className="mt-8">
