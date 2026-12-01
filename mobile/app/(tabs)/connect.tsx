@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue, withSpring } from "react-native-reanimated";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -194,8 +194,16 @@ export default function DiscoverScreen() {
       getMySwipes(userId),
     ]);
     if (err) return setError(err);
+    // Only the ones you passed on: something you already hearted doesn't
+    // come back for a second heart.
+    const cards = (all ?? []).filter((p) => swipes.get(p.id) !== "right");
+    if (!cards.length) {
+      Alert.alert("You've hearted everyone you saw ✨", "New people join every week. Check back soon.");
+      setCheckBackLater(true);
+      return;
+    }
     replayingRef.current = true;
-    setReplay({ cards: all ?? [], swipes });
+    setReplay({ cards, swipes });
     setCheckBackLater(false);
     setLastSwipe(null);
     setIndex(0);
