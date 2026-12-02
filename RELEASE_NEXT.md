@@ -32,10 +32,13 @@ now working.
 ## 3. Push notifications
 
 ```bash
-npx supabase functions deploy send-push
+set -a; . ./.env.local; set +a
+npx supabase functions deploy send-push --project-ref thkwuhxsattnmsdfozzq --no-verify-jwt
 ```
 
-Adds the `project_notice` push (team invites, picks, project chat).
+`--no-verify-jwt` is required. Without it Supabase rejects the calls from the
+database triggers and every push stops (see docs/PUSH_SETUP.md). Only needed
+when `supabase/functions/send-push` changed since the last deploy.
 
 ## 4. Password reset email (fixes "link has expired")
 
@@ -61,11 +64,16 @@ Run STEP 2 only after her yes. It archives the posts; nothing is deleted.
 
 ```bash
 cd mobile && npm install && cd ..
+node scripts/asc.mjs versions          # the live version
+# set "version" in mobile/app.json one higher than the live one (2.3 -> 2.4)
+node scripts/asc.mjs ensure-version 2.4
 bash scripts/build-ios.sh
 ```
 
-New packages since the last build: `react-native-qrcode-svg` and
-`expo-clipboard`. Then submit the build for review in App Store Connect.
+Apple won't take a new build under a version that's already on the App
+Store, so the version goes up every release. Once the build shows up in App
+Store Connect: `node scripts/asc.mjs attach-build 2.4 <build>`, then
+`whatsnew`, then `submit 2.4`.
 
 ## Later
 
