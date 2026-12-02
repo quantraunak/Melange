@@ -37,12 +37,27 @@ npx supabase functions deploy send-push
 
 Adds the `project_notice` push (team invites, picks, project chat).
 
-## 4. Old posts (only if not done already)
+## 4. Password reset email (fixes "link has expired")
+
+School email systems open every link in an email to scan it, which uses up
+the one-time reset link before the person taps it. The new email has a
+6-digit code too, and its link opens a page that waits for a tap.
+
+1. Dashboard > Authentication > Email Templates > **Reset Password**:
+   subject `Your Melange password code`, body = everything in
+   `supabase/templates/recovery.html`. Save.
+2. Dashboard > Authentication > Providers > Email (or Sign In / Providers):
+   **Email OTP expiration** = `86400` (24 hours; the email says so).
+
+The website already handles both (live on merge). The code box in the app
+arrives with the next build.
+
+## 5. Old posts (only if not done already)
 
 Run STEP 1 of `scripts/cleanup_old_posts.sql` and send Jolea the list.
 Run STEP 2 only after her yes. It archives the posts; nothing is deleted.
 
-## 5. New App Store build
+## 6. New App Store build
 
 ```bash
 cd mobile && npm install && cd ..

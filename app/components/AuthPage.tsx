@@ -291,7 +291,11 @@ export default function AuthPage() {
                       <p className="text-sm text-gray-600">
                         If an account exists for{" "}
                         <span className="font-medium text-gray-900">{loginForm.email.trim()}</span>,
-                        a link to set a new password is on its way. It expires in an hour.
+                        an email with a code is on its way.{" "}
+                        <Link href="/reset-password" className="font-semibold text-blue-700 hover:underline">
+                          Enter the code
+                        </Link>{" "}
+                        or open the link in the email. Asked more than once? Use the newest email.
                       </p>
                       <p className="text-xs text-gray-400 pt-1">
                         Nothing after a minute? Check spam, and confirm it&apos;s the address you
