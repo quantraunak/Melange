@@ -395,7 +395,9 @@ export default function ProjectDetailScreen() {
             {swiped === "right" ? (
               <View style={styles.applied}>
                 <Check size={18} color={colors.accent} strokeWidth={2.75} />
-                <Text style={styles.appliedText}>Liked. If they like you back, a chat opens.</Text>
+                <Text style={styles.appliedText}>
+                  Sent to {(creator?.name || "them").split(" ")[0]}. If it&apos;s a yes, they&apos;ll message you.
+                </Text>
               </View>
             ) : (
               <Pressable

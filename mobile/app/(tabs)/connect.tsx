@@ -112,6 +112,14 @@ export default function DiscoverScreen() {
   /** Kept whole because the gate reads role and portfolio, not just a name. */
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [gateLine, setGateLine] = useState<string | null>(null);
+  // "Sent to Kara": a like on a project used to leave the screen in silence,
+  // and silence after your first like reads as "this app is dead".
+  const [sentLine, setSentLine] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sentLine) return;
+    const t = setTimeout(() => setSentLine(null), 3500);
+    return () => clearTimeout(t);
+  }, [sentLine]);
   const posted = useHasPosted(userId);
 
   const [lastSwipe, setLastSwipe] = useState<{ post: DeckCard; dir: SwipeDir } | null>(null);
@@ -452,6 +460,9 @@ export default function DiscoverScreen() {
           await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           await refreshMatches();
           setCelebration({ creator: post.creator, matchId: match.id, projectTitle: post.title });
+        } else {
+          const first = (post.creator?.name || "them").split(" ")[0];
+          setSentLine(`Sent to ${first}. If it's a yes, they'll message you here.`);
         }
       }
 
@@ -616,6 +627,12 @@ export default function DiscoverScreen() {
             <Pressable onPress={() => router.push("/account/edit-profile")} hitSlop={10}>
               <Text style={styles.gateAction}>Edit profile</Text>
             </Pressable>
+          </Glass>
+        </View>
+      ) : sentLine ? (
+        <View style={[styles.gateSlot, { top: topInset + 10 }]} pointerEvents="none">
+          <Glass style={styles.gate} elevated>
+            <Text style={styles.gateLine}>{sentLine}</Text>
           </Glass>
         </View>
       ) : userId && !swipedOnce ? (
