@@ -32,9 +32,8 @@ import {
 import { trackEvent } from "@/lib/analytics";
 import { supabase } from "@/lib/supabase";
 import * as Haptics from "expo-haptics";
-import { projectsWithMember } from "@/lib/projects";
+import { projectMemberships } from "@/lib/projects";
 import { getTeam, inviteToProject, slotLabel, slotLeft } from "@/lib/teams";
-import { MODELING_TIP, SAFETY_TIP } from "@/lib/conduct";
 import {
   getMessageHearts,
   getPeerReadAt,
@@ -73,27 +72,6 @@ export default function ChatScreen() {
 
   const listRef = useRef<FlatList<Message>>(null);
 
-  // Safety tips at the top of every chat. When either of you makes or wants
-  // Modeling, the extra one too.
-  const [modeling, setModeling] = useState(false);
-  const tipOtherId = match?.other_user_id;
-  useEffect(() => {
-    if (!userId || !tipOtherId) return;
-    let alive = true;
-    supabase
-      .from("profiles")
-      .select("makes, seeks")
-      .in("user_id", [userId, tipOtherId])
-      .then(({ data }) => {
-        if (!alive || !data) return;
-        setModeling(
-          data.some((p) => [...((p.makes as string[]) ?? []), ...((p.seeks as string[]) ?? [])].includes("modeling"))
-        );
-      });
-    return () => {
-      alive = false;
-    };
-  }, [userId, tipOtherId]);
 
   // Hearts on messages, live for both people.
   const [hearts, setHearts] = useState<MessageHeart[]>([]);
@@ -227,7 +205,8 @@ export default function ChatScreen() {
   // a spot on one of their open projects. They get a notification and
   // accept or say no (33_project_teams.sql).
   const [myProjects, setMyProjects] = useState<{ id: string; title: string }[]>([]);
-  const [addedTo, setAddedTo] = useState<string | null>(null);
+  /** The project of mine they're on (or invited to), and where they stand. */
+  const [addedTo, setAddedTo] = useState<{ id: string; title: string; status: string } | null>(null);
   useEffect(() => {
     if (!userId) return;
     let alive = true;
@@ -248,9 +227,11 @@ export default function ChatScreen() {
   useEffect(() => {
     if (!otherUserId || !myProjects.length) return;
     let alive = true;
-    projectsWithMember(myProjects.map((p) => p.id), otherUserId).then((ids) => {
-      const on = myProjects.find((p) => ids.includes(p.id));
-      if (alive && on) setAddedTo((cur) => cur ?? on.title);
+    projectMemberships(myProjects.map((p) => p.id), otherUserId).then((rows) => {
+      // Joined first: that's the one to finish.
+      const row = rows.find((r) => r.status === "joined") ?? rows[0];
+      const on = row && myProjects.find((p) => p.id === row.post_id);
+      if (alive && on) setAddedTo({ id: on.id, title: on.title, status: row.status });
     });
     return () => {
       alive = false;
@@ -269,7 +250,7 @@ export default function ChatScreen() {
           return;
         }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        setAddedTo(project.title);
+        setAddedTo({ id: project.id, title: project.title, status: "invited" });
       };
       if (!open.length) {
         setError(`Every spot on "${project.title}" is taken. Add a spot by editing the project.`);
@@ -474,21 +455,33 @@ export default function ChatScreen() {
       >
         {error ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><ErrorBanner message={error} /></View> : null}
 
-        {myProjects.length ? (
-          <Pressable
-            onPress={addedTo ? undefined : pickProject}
-            disabled={!!addedTo}
-            style={({ pressed }) => [styles.projectBar, pressed && { opacity: 0.7 }]}
-            accessibilityRole="button"
-          >
-            <Users size={15} color={colors.brandText} />
-            <Text style={styles.projectBarText}>
-              {addedTo
-                ? `${match.other_creator.name.split(" ")[0]} is invited to "${addedTo}".`
-                : `Working together? Invite ${match.other_creator.name.split(" ")[0]} to your project`}
-            </Text>
-          </Pressable>
-        ) : null}
+        {/* One bar that moves along with the project: invite them, then
+            waiting for their yes, then (once they've joined) finish it, which
+            leads on to reviews and showing it on Explore. */}
+        {myProjects.length ? (() => {
+          const first = match.other_creator.name.split(" ")[0];
+          const openProject = (finish: boolean) =>
+            addedTo &&
+            router.push({ pathname: "/post/[id]", params: finish ? { id: addedTo.id, finish: "1" } : { id: addedTo.id } });
+          const bar = !addedTo
+            ? { text: `Working together? Invite ${first} to your project`, onPress: pickProject }
+            : addedTo.status === "joined"
+              ? { text: `${first} is on "${addedTo.title}". Finished it? Tap to mark it done.`, onPress: () => openProject(true) }
+              : addedTo.status === "requested"
+                ? { text: `${first} asked to join "${addedTo.title}". Tap to pick them.`, onPress: () => openProject(false) }
+                : { text: `${first} is invited to "${addedTo.title}". Waiting for their yes.`, onPress: undefined };
+          return (
+            <Pressable
+              onPress={bar.onPress}
+              disabled={!bar.onPress}
+              style={({ pressed }) => [styles.projectBar, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+            >
+              <Users size={15} color={colors.brandText} />
+              <Text style={styles.projectBarText}>{bar.text}</Text>
+            </Pressable>
+          );
+        })() : null}
 
         {loading ? (
           <View style={styles.loading}>
@@ -500,17 +493,11 @@ export default function ChatScreen() {
             data={messages}
             keyExtractor={(m) => m.id}
             contentContainerStyle={styles.messageList}
-            ListHeaderComponent={
-              <View style={styles.tip}>
-                <Text style={styles.tipText}>{SAFETY_TIP}</Text>
-                {modeling ? <Text style={styles.tipText}>{MODELING_TIP}</Text> : null}
-              </View>
-            }
             ListEmptyComponent={
               <View style={styles.emptyChat}>
                 <Text style={styles.emptyChatTitle}>You matched. Nobody&apos;s written yet.</Text>
                 <Text style={styles.emptyChatText}>
-                  Go first: say when you&apos;re free this week and what you&apos;d bring.
+                  Go first: say hi and what you&apos;d bring to it.
                 </Text>
                 <Text style={styles.emptyChatText}>Double-tap a message to heart it.</Text>
               </View>

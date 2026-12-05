@@ -47,8 +47,11 @@ export function ProjectTeam({
   userId,
   ownerName,
   onChanged,
+  startFinishing = false,
 }: {
   post: CollabPost;
+  /** Opened from "Finished it?" in a chat: open the finish sheet once the team loads. */
+  startFinishing?: boolean;
   userId: string | null;
   ownerName: string;
   /** The post itself changed (filled, finished, hidden): reload it. */
@@ -76,6 +79,14 @@ export function ProjectTeam({
   const onTeam = isOwner || me?.status === "joined";
   const finished = !!post.finished_at;
   const filled = !!post.filled_at;
+
+  // Once, when the team has loaded and there's someone to finish it with.
+  const [autoOpened, setAutoOpened] = useState(false);
+  useEffect(() => {
+    if (!startFinishing || autoOpened || !isOwner || finished || !joined.length) return;
+    setAutoOpened(true);
+    setFinishing(true);
+  }, [startFinishing, autoOpened, isOwner, finished, joined.length]);
 
   // My reviews of this team, so stars show what I already gave.
   useEffect(() => {
