@@ -17,7 +17,6 @@ import {
   type DeckCard,
   type SwipeDir,
 } from "@/components/SwipeCard";
-import { GlassButton } from "@/components/ui/GlassButton";
 import { Glass } from "@/components/ui/Glass";
 
 import { FirstPostNudge, useHasPosted } from "@/components/FirstPostNudge";
@@ -604,12 +603,12 @@ export default function DiscoverScreen() {
       <View style={[styles.band, { height: topInset }]} pointerEvents="none" />
       <View style={[styles.topControls, { top: insets.top + 10 }]} pointerEvents="box-none">
         <DiscoverFilters prefs={prefs} onChange={setPrefs} mySchool={myProfile?.school ?? null} />
-        <GlassButton accessibilityLabel="Project ideas" onPress={() => router.push("/ideas")} size={44}>
+        <Pressable accessibilityLabel="Project ideas" onPress={() => router.push("/ideas")} hitSlop={6} style={styles.topBtn}>
           <Lightbulb size={18} color={colors.text} strokeWidth={1.75} />
-        </GlassButton>
-        <GlassButton accessibilityLabel="Post a project" onPress={() => router.push("/post/new")} size={44}>
-          <Plus size={20} color={colors.brand} strokeWidth={1.75} />
-        </GlassButton>
+        </Pressable>
+        <Pressable accessibilityLabel="Post a project" onPress={() => router.push("/post/new")} hitSlop={6} style={[styles.topBtn, styles.topBtnPost]}>
+          <Plus size={20} color={colors.white} strokeWidth={2} />
+        </Pressable>
       </View>
 
       <View style={[styles.errorSlot, { top: topInset + 8 }]} pointerEvents="box-none">
@@ -705,6 +704,17 @@ const styles = StyleSheet.create({
   searchWrap: { flex: 1, paddingHorizontal: 4 },
   searchInput: { borderWidth: 0, backgroundColor: "transparent" },
 
+  topBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+  },
+  topBtnPost: { backgroundColor: colors.text, borderColor: colors.text },
   errorSlot: { position: "absolute", left: GUTTER, right: GUTTER },
   band: {
     position: "absolute",

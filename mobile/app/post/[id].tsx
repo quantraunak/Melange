@@ -6,6 +6,7 @@ import {
   Linking,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -14,16 +15,15 @@ import { WholeImage } from "@/components/WholeImage";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { goBack } from "@/lib/nav";
-import * as Haptics from "expo-haptics";
 import {
   CalendarDays,
-  Check,
   ChevronRight,
   Eye,
   MessageCircle,
   Flag,
   MapPin,
   Pencil,
+  Share as ShareIcon,
   Users,
   Wallet,
   X,
@@ -31,20 +31,12 @@ import {
 
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { Avatar } from "@/components/Avatar";
-import { MatchCelebration } from "@/components/MatchCelebration";
-import { Chip, ChipRow } from "@/components/ui/Chip";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
-import { Glass } from "@/components/ui/Glass";
 import { colors, fonts, radii, shadows, typography } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
-import { useMatches } from "@/lib/matches";
 import { supabase } from "@/lib/supabase";
-import { trackEvent } from "@/lib/analytics";
 import { sceneLabel } from "@/lib/scenes";
 import {
-  checkAndCreateMatch,
-  getMySwipes,
-  getProfile,
   payLabel,
   projectDates,
   projectPlace,
@@ -52,10 +44,9 @@ import {
   updatePost,
   type CollabPost,
   type CreatorInfo,
-  type Profile,
 } from "@/lib/db";
-import { likeProject } from "@/lib/likeProject";
 import { ProjectTeam } from "@/components/ProjectTeam";
+import { projectUrl } from "@/lib/teams";
 
 const { width } = Dimensions.get("window");
 const HERO_H = 400;
@@ -70,23 +61,11 @@ export default function ProjectDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { userId } = useAuth();
-  const { refresh: refreshMatches } = useMatches();
 
   const [data, setData] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [swiped, setSwiped] = useState<"left" | "right" | null>(null);
-  const [applying, setApplying] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
-  const [celebration, setCelebration] = useState<{ matchId: string } | null>(null);
-  const [me, setMe] = useState<Pick<CreatorInfo, "name" | "avatar_url">>({ name: "You", avatar_url: null });
-  /**
-   * Liking from here is the same right swipe as a deck swipe, so it answers to
-   * the same photo/role floor. This screen used to load the profile for the
-   * match celebration only and never checked the floor at all.
-   */
-  const [myProfile, setMyProfile] = useState<Profile | null>(null);
-  const [gateLine, setGateLine] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -137,59 +116,6 @@ export default function ProjectDetailScreen() {
     else load();
   };
 
-  useEffect(() => {
-    if (!userId || !id) return;
-    getMySwipes(userId).then(({ data: map }) => setSwiped(map.get(id) ?? null));
-    getProfile(userId).then(({ data: p }) => {
-      setMyProfile(p);
-      if (p) setMe({ name: p.name, avatar_url: p.avatar_url ?? null });
-    });
-  }, [userId, id]);
-
-  const apply = async () => {
-    if (!userId || !data || applying) return;
-    setApplying(true);
-    setError(null);
-    /**
-     * This used to call recordSwipe and then drop any error matching
-     * /duplicate|unique/, which is precisely the error you get for liking a
-     * project you had already passed: the insert never happened, the row still
-     * read 'left', and the screen said "Liked. If they like you back, a chat
-     * opens." Nothing was ever going to open. likeProject replaces the pass
-     * for real, so there is nothing left to swallow and every error is shown.
-     */
-    const outcome = await likeProject({
-      userId,
-      postId: data.post.id,
-      profile: myProfile,
-      passed: swiped === "left",
-    });
-    if (outcome.status === "blocked") {
-      setGateLine(outcome.line);
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setApplying(false);
-      return;
-    }
-    if (outcome.status === "failed") {
-      setError(outcome.message);
-      setApplying(false);
-      return;
-    }
-    setGateLine(null);
-    trackEvent("swipe_right", { post_id: data.post.id, owner_id: data.post.owner_id, from: "detail" });
-    setSwiped("right");
-    const { match, error: mErr } = await checkAndCreateMatch(userId, data.post.id);
-    if (mErr) setError(mErr);
-    if (match) {
-      trackEvent("match_created", { match_id: match.id, post_id: data.post.id });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await refreshMatches();
-      setCelebration({ matchId: match.id });
-    } else {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    setApplying(false);
-  };
 
   if (loading) {
     return (
@@ -226,22 +152,6 @@ export default function ProjectDetailScreen() {
 
   return (
     <View style={styles.safe}>
-      <MatchCelebration
-        visible={!!celebration}
-        me={me}
-        them={creator}
-        projectTitle={post.title}
-        onMessage={() => {
-          const matchId = celebration?.matchId;
-          setCelebration(null);
-          if (matchId) router.replace({ pathname: "/chat/[matchId]", params: { matchId } });
-        }}
-        onKeepSwiping={() => {
-          setCelebration(null);
-          goBack(router);
-        }}
-      />
-
       <PhotoViewer photos={photos} index={viewing} onClose={() => setViewing(null)} />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.hero}>
@@ -269,12 +179,29 @@ export default function ProjectDetailScreen() {
         </View>
 
         <View style={styles.body}>
-          {/* What the poster is, on top. Who they need is a line below: as
-              chips up here, people read them as the poster's own job. */}
-          {creator?.role && creator.role !== "other" ? (
-            <ChipRow>
-              <Chip label={creator.role} tone="accent" />
-            </ChipRow>
+          {/* Who posted it, first: tap for their profile. */}
+          {creator ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/profile/[userId]",
+                  params: isMine ? { userId: post.owner_id, preview: "1" } : { userId: post.owner_id },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={isMine ? "Your profile" : `${creator.name}'s profile`}
+              style={({ pressed }) => [styles.by, pressed && { opacity: 0.7 }]}
+            >
+              <Avatar creator={creator} size="md" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.byName} numberOfLines={1}>
+                  {isMine ? "You" : creator.name}
+                  {creator.verification_status === "verified" ? " ✓" : ""}
+                </Text>
+                {creator.role && creator.role !== "other" ? <Text style={styles.byRole}>{creator.role}</Text> : null}
+              </View>
+              <ChevronRight size={18} color={colors.iconFaint} />
+            </Pressable>
           ) : null}
           {photos.length ? <Text style={styles.title}>{post.title}</Text> : null}
           {post.description ? <Text style={styles.logline}>{post.description}</Text> : null}
@@ -323,44 +250,6 @@ export default function ProjectDetailScreen() {
 
           <ProjectTeam post={post} userId={userId} ownerName={creator?.name ?? "The poster"} onChanged={load} />
 
-          {creator ? (
-            <Pressable
-              // Your own too: it opens your profile the way others see it.
-              onPress={() =>
-                router.push({
-                  pathname: "/profile/[userId]",
-                  params: isMine ? { userId: post.owner_id, preview: "1" } : { userId: post.owner_id },
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={isMine ? "Your profile" : `${creator.name}'s profile`}
-              style={({ pressed }) => [pressed && { opacity: 0.7 }]}
-            >
-              <Glass radius={radii.md} style={styles.byCard}>
-                <Avatar creator={creator} size="lg" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.eyebrow}>Posted by</Text>
-                  <Text style={styles.byName}>
-                    {creator.name}
-                    {creator.verification_status === "verified" ? " ✓" : ""}
-                  </Text>
-                  {creator.role ? <Text style={styles.byRole}>{creator.role}</Text> : null}
-                </View>
-                {!isMine ? (
-                  <Pressable
-                    hitSlop={10}
-                    accessibilityLabel="Report this project"
-                    onPress={() =>
-                      router.push({ pathname: "/report/[kind]/[id]", params: { kind: "post", id: post.id } })
-                    }
-                  >
-                    <Flag size={18} color={colors.iconFaint} />
-                  </Pressable>
-                ) : null}
-                {!isMine ? <ChevronRight size={18} color={colors.iconFaint} /> : null}
-              </Glass>
-            </Pressable>
-          ) : null}
 
           <Text style={styles.posted}>Posted {new Date(post.created_at).toLocaleDateString()}</Text>
           <ErrorBanner message={error} />
@@ -377,48 +266,12 @@ export default function ProjectDetailScreen() {
                   params: { userId: post.owner_id, origin: "project", originId: post.id, about: post.title },
                 })
               }
-              style={({ pressed }) => [styles.messageBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.applyBtn, pressed && { transform: [{ scale: 0.97 }] }]}
               accessibilityRole="button"
             >
-              <MessageCircle size={18} color={colors.accentInk} />
-              <Text style={styles.messageText}>
-                Message {creator?.name.split(" ")[0] ?? "them"} about this
-              </Text>
+              <MessageCircle size={20} color={colors.white} />
+              <Text style={styles.applyText}>Message {creator?.name.split(" ")[0] ?? "them"}</Text>
             </Pressable>
-            {/* The floor, said the way Discover says it: one line at the point
-                of the action and a way to fix it, not a red error banner. */}
-            {gateLine ? (
-              <View style={styles.gate}>
-                <Text style={styles.gateLine}>{gateLine}</Text>
-                <Pressable onPress={() => router.push("/account/edit-profile")} hitSlop={8}>
-                  <Text style={styles.gateAction}>Edit profile</Text>
-                </Pressable>
-              </View>
-            ) : null}
-            {swiped === "right" ? (
-              <View style={styles.applied}>
-                <Check size={18} color={colors.accent} strokeWidth={2.75} />
-                <Text style={styles.appliedText}>
-                  Sent to {(creator?.name || "them").split(" ")[0]}. If it&apos;s a yes, they&apos;ll message you.
-                </Text>
-              </View>
-            ) : (
-              <Pressable
-                onPress={apply}
-                disabled={applying}
-                style={({ pressed }) => [styles.applyBtn, pressed && { transform: [{ scale: 0.97 }] }]}
-                accessibilityRole="button"
-              >
-                {applying ? (
-                  <ActivityIndicator color={colors.white} />
-                ) : (
-                  <>
-                    <Check size={20} color={colors.white} strokeWidth={2.75} />
-                    <Text style={styles.applyText}>Like this project</Text>
-                  </>
-                )}
-              </Pressable>
-            )}
           </View>
         ) : (
           <View style={[styles.applyBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
@@ -451,15 +304,32 @@ export default function ProjectDetailScreen() {
         <Pressable onPress={() => goBack(router)} style={styles.glassBtn} accessibilityLabel="Close">
           <X size={20} color={colors.text} />
         </Pressable>
-        {isMine ? (
+        <View style={styles.topRight}>
           <Pressable
-            onPress={() => router.push({ pathname: "/post/edit/[id]", params: { id: post.id } })}
+            onPress={() => Share.share({ message: `${post.title} on Melange: ${projectUrl(post.id)}` }).catch(() => {})}
             style={styles.glassBtn}
-            accessibilityLabel="Edit project"
+            accessibilityLabel="Share project"
           >
-            <Pencil size={18} color={colors.text} />
+            <ShareIcon size={18} color={colors.text} />
           </Pressable>
-        ) : null}
+          {isMine ? (
+            <Pressable
+              onPress={() => router.push({ pathname: "/post/edit/[id]", params: { id: post.id } })}
+              style={styles.glassBtn}
+              accessibilityLabel="Edit project"
+            >
+              <Pencil size={18} color={colors.text} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => router.push({ pathname: "/report/[kind]/[id]", params: { kind: "post", id: post.id } })}
+              style={styles.glassBtn}
+              accessibilityLabel="Report this project"
+            >
+              <Flag size={18} color={colors.text} />
+            </Pressable>
+          )}
+        </View>
       </View>
 
     </View>
@@ -519,9 +389,10 @@ const styles = StyleSheet.create({
   factLabel: { ...typography.caption, width: 84 },
   factValue: { ...typography.body, flex: 1, fontFamily: fonts.semibold },
   factsEmpty: typography.caption,
-  byCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  by: { flexDirection: "row", alignItems: "center", gap: 10 },
+  topRight: { flexDirection: "row", gap: 8 },
   eyebrow: typography.eyebrow,
-  byName: { ...typography.headline, marginTop: 2 },
+  byName: { ...typography.bodyStrong, color: colors.text },
   byRole: typography.caption,
   posted: { ...typography.micro, marginTop: 4 },
   scrollContent: { flexGrow: 1 },

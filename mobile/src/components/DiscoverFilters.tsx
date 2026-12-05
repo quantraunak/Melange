@@ -7,7 +7,6 @@ import { ChevronDown, Search, X } from "lucide-react-native";
 
 import { Avatar } from "@/components/Avatar";
 import { CategoryPicker } from "@/components/CategoryPicker";
-import { Glass } from "@/components/ui/Glass";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Chip, ChipRow } from "@/components/ui/Chip";
@@ -103,12 +102,12 @@ export function DiscoverFilters({
 function Bar({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={{ flex: 1 }} accessibilityRole="button">
-      <Glass variant="strong" radius={radii.pill} elevated style={[styles.bar, on && styles.barOn]}>
+      <View style={[styles.bar, on && styles.barOn]}>
         <Text style={[styles.barText, on && styles.barTextOn]} numberOfLines={1}>
           {label}
         </Text>
-        <ChevronDown size={14} color={on ? colors.white : colors.textSecondary} />
-      </Glass>
+        <ChevronDown size={14} color={on ? colors.text : colors.textSecondary} />
+      </View>
     </Pressable>
   );
 }
@@ -307,10 +306,22 @@ function SchoolSheet({
 
 const styles = StyleSheet.create({
   bars: { flexDirection: "row", gap: spacing.sm, flex: 1 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, height: 44 },
-  barOn: { backgroundColor: colors.text },
+  // Plain and solid: the glass version drew a see-through strip on the band.
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 40,
+    borderRadius: radii.pill,
+    backgroundColor: colors.white,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+  },
+  // A filter that's on: an outline, not a heavy black pill.
+  barOn: { borderColor: colors.text, borderWidth: 1.5 },
   barText: { ...typography.caption, fontFamily: fonts.semibold, color: colors.text, flex: 1 },
-  barTextOn: { color: colors.white },
+  barTextOn: { color: colors.text },
   sheet: { flex: 1, backgroundColor: colors.bg },
   sheetHead: {
     flexDirection: "row",

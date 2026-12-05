@@ -163,6 +163,21 @@ export function ProfileScreen({
     }, [load])
   );
 
+  // One Share menu instead of four separate buttons. The share sheet has its
+  // own "Copy", so there's no separate copy-link button.
+  const [showCode, setShowCode] = useState(false);
+  const openShare = () => {
+    if (!profile) return;
+    const shareIt = () => shareProfile(profile, isMe).then((e) => e && setError(e));
+    if (!isMe) return void shareIt();
+    Alert.alert("Share", undefined, [
+      { text: "Share my profile", onPress: shareIt },
+      ...(profile.handle ? [{ text: "Show my QR code", onPress: () => setShowCode(true) }] : []),
+      { text: "Invite friends to Melange", onPress: () => router.push("/invite") },
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  };
+
   // "Invite to my project": pick one of your open projects, then the spot.
   const inviteToMine = async () => {
     if (!me || !viewedId || !profile) return;
@@ -361,11 +376,11 @@ export function ProfileScreen({
             </Pressable>
             <Pressable
               style={({ pressed }) => [styles.outlineBtn, pressed && { opacity: 0.85 }]}
-              onPress={() => router.push("/invite")}
+              onPress={openShare}
               accessibilityRole="button"
             >
-              <UserPlus size={16} color={colors.text} />
-              <Text style={styles.outlineText}>Invite friends</Text>
+              <ShareIcon size={16} color={colors.text} />
+              <Text style={styles.outlineText}>Share</Text>
             </Pressable>
           </View>
         ) : null}
@@ -388,25 +403,20 @@ export function ProfileScreen({
             <HeartButton kind="profile" targetId={profile.user_id} ownerId={profile.user_id} label />
           </View>
         ) : null}
+        {/* Someone else's profile: one line under Message and Heart. */}
         {!isMe ? (
-          <Pressable onPress={inviteToMine} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} hitSlop={8} accessibilityRole="button">
-            <UserPlus size={15} color={colors.brandText} />
-            <Text style={styles.shareText}>Invite {profile.name.split(" ")[0]} to my project</Text>
-          </Pressable>
+          <View style={styles.linkRow}>
+            <Pressable onPress={inviteToMine} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} hitSlop={8} accessibilityRole="button">
+              <UserPlus size={15} color={colors.brandText} />
+              <Text style={styles.shareText}>Invite to my project</Text>
+            </Pressable>
+            <Pressable onPress={openShare} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} hitSlop={8} accessibilityRole="button">
+              <ShareIcon size={15} color={colors.brandText} />
+              <Text style={styles.shareText}>Share</Text>
+            </Pressable>
+          </View>
         ) : null}
-
-        <Pressable
-          onPress={() => shareProfile(profile, profile.user_id === me).then((e) => e && setError(e))}
-          style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]}
-          hitSlop={8}
-          accessibilityRole="button"
-        >
-          <ShareIcon size={15} color={colors.brandText} />
-          <Text style={styles.shareText}>
-            {profile.user_id === me ? "Share your profile" : `Share ${profile.name.split(" ")[0]}'s profile`}
-          </Text>
-        </Pressable>
-        {profile.handle ? <ProfileCode handle={profile.handle} isMe={isMe} /> : null}
+        {profile.handle ? <ProfileCode handle={profile.handle} visible={showCode} onClose={() => setShowCode(false)} /> : null}
 
         <ProfileAbout profile={profile} />
 
@@ -591,6 +601,7 @@ const styles = StyleSheet.create({
   cityRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs },
   city: { ...typography.caption, color: colors.textSecondary },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.lg },
+  linkRow: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.lg },
   shareRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md, alignSelf: "flex-start" },
   shareText: { ...typography.caption, fontFamily: fonts.semibold, color: colors.brandText },
   messageBtn: {

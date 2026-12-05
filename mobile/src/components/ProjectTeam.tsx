@@ -27,7 +27,6 @@ import {
   setCreditVisible,
   slotLabel,
   slotLeft,
-  spotsLine,
   stillLooking,
   turnDown,
   type Team,
@@ -101,12 +100,14 @@ export function ProjectTeam({
     onChanged();
   };
 
-  const line = spotsLine(team);
   const stale =
     isOwner && !finished && !filled && post.is_active &&
     openedAt - Date.parse(post.last_activity_at ?? post.created_at) > 30 * DAY;
 
-  if (!team.slots.length && !joined.length && !isOwner) return null;
+  // Someone else's project: the page already shows the poster, who they're
+  // looking for and a Message button. Show the team only once there is one,
+  // plus my own request or invite.
+  if (!isOwner && !joined.length && !me) return null;
 
   const share = () =>
     Share.share({ message: `${post.title} on Melange: ${projectUrl(post.id)}` }).catch(() => {});
@@ -138,9 +139,9 @@ export function ProjectTeam({
           <Button title="Add spots" variant="outline" onPress={() => router.push({ pathname: "/post/edit/[id]", params: { id: post.id } })} />
         </View>
       ) : null}
-      {line && !finished ? <Text style={styles.spots}>{line}</Text> : null}
-
-      <PersonRow name={isOwner ? "You" : ownerName} sub="Posted it" onPress={() => router.push({ pathname: "/profile/[userId]", params: { userId: post.owner_id } })} />
+      {isOwner ? (
+        <PersonRow name="You" sub="Posted it" onPress={() => router.push({ pathname: "/profile/[userId]", params: { userId: post.owner_id, preview: "1" } })} />
+      ) : null}
       {joined.map((m) => {
         const slot = team.slots.find((s) => s.id === m.slot_id);
         return (
@@ -161,8 +162,8 @@ export function ProjectTeam({
         );
       })}
 
-      {/* Open spots: ask to join */}
-      {!finished && !filled
+      {/* Open spots, for the poster. Others see "Looking for" up top and message them. */}
+      {isOwner && !finished && !filled
         ? team.slots
             .filter((s) => slotLeft(team, s.id) > 0)
             .map((s) => (
@@ -170,21 +171,6 @@ export function ProjectTeam({
                 <Text style={styles.openText}>
                   {slotLeft(team, s.id)} open · {slotLabel(s)}
                 </Text>
-                {!isOwner && !me ? (
-                  // People talk it over first; the poster then invites them to the spot.
-                  <Pressable
-                    onPress={() =>
-                      router.push({
-                        pathname: "/message/[userId]",
-                        params: { userId: post.owner_id, origin: "project", originId: post.id, about: `${post.title}: the ${slotLabel(s)} spot` },
-                      })
-                    }
-                    style={styles.smallBtn}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.smallBtnText}>Message about this spot</Text>
-                  </Pressable>
-                ) : null}
               </View>
             ))
         : null}
@@ -257,9 +243,9 @@ export function ProjectTeam({
         : null}
 
       {/* Add people, share */}
-      {!finished ? (
+      {isOwner && !finished ? (
         <View style={styles.row}>
-          {isOwner && !filled ? (
+          {!filled ? (
             <Pressable onPress={() => setAdding(true)} style={styles.outline} accessibilityRole="button">
               <UserPlus size={16} color={colors.text} />
               <Text style={styles.outlineText}>Add people</Text>
