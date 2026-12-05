@@ -6,4 +6,4 @@ export const CODE_OF_CONDUCT = [
 ] as const;
 
 export const SAFETY_TIP = "Make sure to meet your group in a public place!";
-export const MODELING_TIP = "Bring a friend, meet somewhere public, and never send private photos.";
+export const MODELING_TIP = "For shoots, bring a friend and meet somewhere public.";

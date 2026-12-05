@@ -57,7 +57,7 @@ type Loaded = {
 };
 
 export default function ProjectDetailScreen() {
-  const { id, posted } = useLocalSearchParams<{ id: string; posted?: string }>();
+  const { id, posted, finish } = useLocalSearchParams<{ id: string; posted?: string; finish?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { userId } = useAuth();
@@ -248,7 +248,13 @@ export default function ProjectDetailScreen() {
             </View>
           ) : null}
 
-          <ProjectTeam post={post} userId={userId} ownerName={creator?.name ?? "The poster"} onChanged={load} />
+          <ProjectTeam
+            post={post}
+            userId={userId}
+            ownerName={creator?.name ?? "The poster"}
+            onChanged={load}
+            startFinishing={finish === "1"}
+          />
 
 
           <Text style={styles.posted}>Posted {new Date(post.created_at).toLocaleDateString()}</Text>

@@ -114,6 +114,25 @@ export async function projectsWithMember(postIds: string[], userId: string): Pro
   }
 }
 
+/** Where someone stands on these projects: invited, requested, picked or joined. */
+export async function projectMemberships(
+  postIds: string[],
+  userId: string
+): Promise<{ post_id: string; status: string }[]> {
+  if (!postIds.length) return [];
+  try {
+    const { data, error } = await supabase
+      .from("project_members")
+      .select("post_id, status")
+      .eq("user_id", userId)
+      .in("post_id", postIds);
+    if (error) return [];
+    return (data || []).map((m) => ({ post_id: m.post_id as string, status: m.status as string }));
+  } catch {
+    return [];
+  }
+}
+
 /** Projects someone was put on by the owner, newest first. */
 export async function getProjectsWorkedOn(userId: string): Promise<WorkedOn[]> {
   try {
