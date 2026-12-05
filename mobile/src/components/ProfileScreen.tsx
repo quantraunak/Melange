@@ -184,7 +184,7 @@ export function ProfileScreen({
     const { data: mine } = await getMyPosts(me);
     const open = (mine || []).filter((p) => !p.finished_at && !p.filled_at);
     if (!open.length) {
-      Alert.alert("No open projects", "Post a project first, then invite people to its spots.");
+      Alert.alert("No open projects", "Post a project first.");
       return;
     }
     const first = profile.name.split(" ")[0];
@@ -195,12 +195,12 @@ export function ProfileScreen({
         Alert.alert("Every spot is taken", `Add a spot to "${title}" by editing it.`);
         return;
       }
-      Alert.alert(`Invite ${first} as…`, `On "${title}". They'll get a notification and can join or say no.`, [
+      Alert.alert(`Invite ${first} as…`, `On "${title}"`, [
         ...spots.slice(0, 4).map((sp) => ({
           text: slotLabel(sp),
           onPress: async () => {
             const err = await inviteToProject(sp.id, viewedId);
-            Alert.alert(err ? "Couldn't invite" : "Invited ✨", err ?? `${first} can accept from Messages.`);
+            Alert.alert(err ? "Couldn't invite" : "Invited ✨", err ?? undefined);
           },
         })),
         { text: "Cancel", style: "cancel" as const },

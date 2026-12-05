@@ -285,7 +285,6 @@ export default function ChatScreen() {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title: `Invite ${first} to which project?`,
-          message: "They'll get a notification and can join or say no.",
           options: ["Cancel", ...myProjects.map((p) => p.title)],
           cancelButtonIndex: 0,
         },
@@ -296,7 +295,7 @@ export default function ChatScreen() {
     } else {
       Alert.alert(
         `Invite ${first} to which project?`,
-        "They'll get a notification and can join or say no.",
+        undefined,
         [...myProjects.slice(0, 2).map((p) => ({ text: p.title, onPress: () => addTo(p) })), { text: "Cancel", style: "cancel" as const }]
       );
     }
@@ -464,12 +463,12 @@ export default function ChatScreen() {
             addedTo &&
             router.push({ pathname: "/post/[id]", params: finish ? { id: addedTo.id, finish: "1" } : { id: addedTo.id } });
           const bar = !addedTo
-            ? { text: `Working together? Invite ${first} to your project`, onPress: pickProject }
+            ? { text: `Add ${first} to your project`, onPress: pickProject }
             : addedTo.status === "joined"
-              ? { text: `${first} is on "${addedTo.title}". Finished it? Tap to mark it done.`, onPress: () => openProject(true) }
+              ? { text: `Done with "${addedTo.title}"? Mark it finished`, onPress: () => openProject(true) }
               : addedTo.status === "requested"
-                ? { text: `${first} asked to join "${addedTo.title}". Tap to pick them.`, onPress: () => openProject(false) }
-                : { text: `${first} is invited to "${addedTo.title}". Waiting for their yes.`, onPress: undefined };
+                ? { text: `${first} wants to join "${addedTo.title}"`, onPress: () => openProject(false) }
+                : { text: `Invited to "${addedTo.title}"`, onPress: undefined };
           return (
             <Pressable
               onPress={bar.onPress}
