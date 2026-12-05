@@ -471,9 +471,10 @@ export function ProfileScreen({
                 onPress={() => router.push({ pathname: "/post/[id]", params: { id: pr.id } })}
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
               >
-                {pr.media_urls?.[0] ? (
+                {pr.media_urls?.[0] || profile.avatar_url ? (
                   <Image
-                    source={{ uri: sized(pr.media_urls[0], 44, 44) }}
+                    // No photos: the poster's (this person's) profile photo.
+                    source={{ uri: sized(pr.media_urls?.[0] || profile.avatar_url || undefined, 44, 44) }}
                     style={styles.thumb}
                     contentFit="cover"
                   />

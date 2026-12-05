@@ -238,6 +238,8 @@ export type SharedProject = {
 export const getSharedProject = cache(async (id: string): Promise<SharedProject | null> => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data, error } = await anonClient().rpc("get_shared_project", { p_post: id });
-  if (error) return null;
-  return (data as SharedProject | null) ?? null;
+  if (error || !data) return null;
+  const p = data as SharedProject;
+  // No photos: the poster's profile photo.
+  return { ...p, cover_url: p.cover_url || p.owner?.avatar_url || null };
 });

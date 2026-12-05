@@ -13,6 +13,7 @@ import {
 import { WholeImage } from "@/components/WholeImage";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { goBack } from "@/lib/nav";
 import * as Haptics from "expo-haptics";
 import {
   CalendarDays,
@@ -205,7 +206,7 @@ export default function ProjectDetailScreen() {
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={styles.loading}>
           <ErrorBanner message={error || "Not found"} />
-          <Pressable onPress={() => router.back()} style={styles.closeInline}>
+          <Pressable onPress={() => goBack(router)} style={styles.closeInline}>
             <Text style={styles.closeInlineText}>Close</Text>
           </Pressable>
         </View>
@@ -214,6 +215,8 @@ export default function ProjectDetailScreen() {
   }
 
   const { post, creator } = data;
+  // A project with no photos shows its poster's profile photo instead.
+  const photos = post.media_urls?.length ? post.media_urls : creator?.avatar_url ? [creator.avatar_url] : [];
   const isMine = !!userId && post.owner_id === userId;
   const roles = projectRoles(post);
   const dates = projectDates(post);
@@ -235,16 +238,16 @@ export default function ProjectDetailScreen() {
         }}
         onKeepSwiping={() => {
           setCelebration(null);
-          router.back();
+          goBack(router);
         }}
       />
 
-      <PhotoViewer photos={post.media_urls ?? []} index={viewing} onClose={() => setViewing(null)} />
+      <PhotoViewer photos={photos} index={viewing} onClose={() => setViewing(null)} />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.hero}>
-          {post.media_urls?.length ? (
+          {photos.length ? (
             <FlatList
-              data={post.media_urls}
+              data={photos}
               keyExtractor={(u, i) => `${i}-${u}`}
               horizontal
               pagingEnabled
@@ -273,7 +276,7 @@ export default function ProjectDetailScreen() {
               <Chip label={creator.role} tone="accent" />
             </ChipRow>
           ) : null}
-          {post.media_urls?.length ? <Text style={styles.title}>{post.title}</Text> : null}
+          {photos.length ? <Text style={styles.title}>{post.title}</Text> : null}
           {post.description ? <Text style={styles.logline}>{post.description}</Text> : null}
           {/* Finished: the story the team wrote, and the link to the work. */}
           {post.finished_at && (post.finished_story || post.finished_link) ? (
@@ -445,7 +448,7 @@ export default function ProjectDetailScreen() {
 
       {/* Top bar over the poster */}
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.glassBtn} accessibilityLabel="Close">
+        <Pressable onPress={() => goBack(router)} style={styles.glassBtn} accessibilityLabel="Close">
           <X size={20} color={colors.text} />
         </Pressable>
         {isMine ? (

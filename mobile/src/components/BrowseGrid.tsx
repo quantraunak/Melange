@@ -289,7 +289,8 @@ export function BrowseGrid({ userId }: { userId: string }) {
         <View style={styles.grid}>
           {visible.map((post) => {
             const swiped = swipes.get(post.id);
-            const thumb = post.media_urls?.[0];
+            // No photos: the poster's profile photo.
+            const thumb = post.media_urls?.[0] ?? post.creator?.avatar_url ?? undefined;
             return (
               <Pressable
                 key={post.id}
@@ -414,7 +415,7 @@ function OpenCollabsStrip({
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripRow}>
         {newest.map((p) => {
-          const thumb = p.media_urls?.[0];
+          const thumb = p.media_urls?.[0] ?? p.creator?.avatar_url ?? undefined;
           const role = projectRoles(p)[0];
           return (
             <Pressable
