@@ -483,8 +483,11 @@ function SheetShell({ visible, title, onClose, children }: { visible: boolean; t
   );
 }
 
-/** Find someone on Melange by name or @username and invite them to a spot. */
-function AddPeopleSheet({
+/**
+ * Find someone on Melange by name or @username and invite them to a spot.
+ * Also opened from the project chat's header.
+ */
+export function AddPeopleSheet({
   visible,
   team,
   postId,
@@ -562,7 +565,7 @@ function AddPeopleSheet({
                 variant="outline"
                 onPress={async () => {
                   const err = await onInvite(s.id, who.user_id);
-                  setMsg(err ?? `Invited ${who.name.split(" ")[0]}. They'll get a notification and can accept or say no.`);
+                  setMsg(err ?? `Invited ${who.name.split(" ")[0]}.`);
                   setWho(null);
                   setQ("");
                 }}

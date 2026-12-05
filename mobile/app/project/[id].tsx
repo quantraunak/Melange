@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ArrowLeft, Flag } from "lucide-react-native";
+import { ArrowLeft, Flag, UserPlus } from "lucide-react-native";
 
 import { ChatBubble } from "@/components/chat/ChatBubble";
 import { ChatComposer } from "@/components/chat/ChatComposer";
@@ -10,7 +10,8 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { useAuth } from "@/lib/auth";
 import { MODELING_TIP, SAFETY_TIP } from "@/lib/conduct";
 import { supabase } from "@/lib/supabase";
-import { getProjectMessages, getTeam, sendProjectMessage, type ProjectMessage } from "@/lib/teams";
+import { AddPeopleSheet } from "@/components/ProjectTeam";
+import { getProjectMessages, getTeam, inviteToProject, sendProjectMessage, type ProjectMessage, type Team } from "@/lib/teams";
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 
 /**
@@ -23,6 +24,10 @@ export default function ProjectChatScreen() {
   const router = useRouter();
   const { userId } = useAuth();
   const [title, setTitle] = useState("");
+  /** The poster can add people from here: name or @username, then a spot. */
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [team, setTeam] = useState<Team>({ slots: [], members: [] });
+  const [adding, setAdding] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [modeling, setModeling] = useState(false);
   const [messages, setMessages] = useState<ProjectMessage[] | null>(null);
@@ -42,6 +47,8 @@ export default function ProjectChatScreen() {
       ]);
       if (!live) return;
       setTitle((post?.title as string) ?? "Project");
+      setOwnerId((post?.owner_id as string) ?? null);
+      setTeam(team);
       const ids = [post?.owner_id as string, ...team.members.filter((m) => m.status === "joined").map((m) => m.user_id)].filter(Boolean);
       const { data: people } = await supabase.from("profiles").select("user_id, name, makes, seeks").in("user_id", ids);
       if (!live) return;
@@ -111,6 +118,11 @@ export default function ProjectChatScreen() {
           </Text>
           <Text style={styles.sub}>Project chat · tap for the project</Text>
         </Pressable>
+        {userId && userId === ownerId ? (
+          <Pressable onPress={() => setAdding(true)} hitSlop={12} accessibilityLabel="Add people">
+            <UserPlus size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => id && router.push({ pathname: "/report/[kind]/[id]", params: { kind: "post", id } })}
           hitSlop={12}
@@ -153,6 +165,19 @@ export default function ProjectChatScreen() {
         )}
         <ChatComposer value={text} onChangeText={setText} onSend={send} sending={sending} placeholder="Message the team…" />
       </KeyboardAvoidingView>
+      {id ? (
+        <AddPeopleSheet
+          visible={adding}
+          team={team}
+          postId={id}
+          onClose={() => setAdding(false)}
+          onInvite={async (slotId, who) => {
+            const err = await inviteToProject(slotId, who);
+            getTeam(id).then(setTeam);
+            return err;
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
