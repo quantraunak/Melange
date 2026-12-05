@@ -246,7 +246,7 @@ export default function ProfileSetup({ profile, onDone }: { profile: Profile; on
             <h2 className="text-xl font-semibold">Your school</h2>
             <div className="flex gap-4">
               <label className="flex gap-2"><input type="radio" checked={!graduated} onChange={() => setGraduated(false)} /> Current student</label>
-              <label className="flex gap-2"><input type="radio" checked={graduated} onChange={() => setGraduated(true)} /> Graduate</label>
+              <label className="flex gap-2"><input type="radio" checked={graduated} onChange={() => setGraduated(true)} /> Alum</label>
             </div>
             <input className={input} placeholder="Your school" value={school} onChange={(e) => setSchool(e.target.value)} />
             <input

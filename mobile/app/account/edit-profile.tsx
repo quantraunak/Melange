@@ -293,7 +293,7 @@ export default function EditProfileScreen() {
               <Field label={hasSchool ? "School" : "School (optional)"}>
                 <ChipRow>
                   <Chip label="Current student" size="sm" selected={graduated === false} onPress={() => setGraduated(false)} />
-                  <Chip label="Graduate" size="sm" selected={graduated === true} onPress={() => setGraduated(true)} />
+                  <Chip label="Alum" size="sm" selected={graduated === true} onPress={() => setGraduated(true)} />
                 </ChipRow>
                 <Input value={school} onChangeText={setSchoolName} placeholder="Your school" />
                 <Input

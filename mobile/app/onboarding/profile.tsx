@@ -198,7 +198,7 @@ export default function ProfileSetupScreen() {
       }
       case "school": {
         if (noSchool && !hasSchool) return setSchool("", false, null);
-        if (graduated === null) return hasSchool ? "Pick current student or graduate." : "Pick one.";
+        if (graduated === null) return hasSchool ? "Pick current student or alum." : "Pick one.";
         if (!school.trim()) return "Pick or type your school.";
         if (gradYear && !/^\d{4}$/.test(gradYear)) return "Graduation year looks like 2027.";
         if (graduated && !gradYear) return "Add the year you graduated.";
@@ -374,7 +374,7 @@ export default function ProfileSetupScreen() {
             <Text style={styles.title}>Your school</Text>
             <ChipRow>
               <Chip label="Current student" selected={!noSchool && graduated === false} onPress={() => { setNoSchool(false); setGraduated(false); }} />
-              <Chip label="Graduate" selected={!noSchool && graduated === true} onPress={() => { setNoSchool(false); setGraduated(true); }} />
+              <Chip label="Alum" selected={!noSchool && graduated === true} onPress={() => { setNoSchool(false); setGraduated(true); }} />
               {!hasSchool ? <Chip label="Not in school" selected={noSchool} onPress={() => { setNoSchool(true); setGraduated(null); }} /> : null}
             </ChipRow>
             {noSchool ? null : (
