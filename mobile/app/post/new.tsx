@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBack } from "@/lib/nav";
 import { X } from "lucide-react-native";
 
 import { ProjectForm } from "@/components/ProjectForm";
@@ -41,7 +42,7 @@ export default function NewProjectsScreen() {
           <Text style={styles.ideas}>Ideas</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Post a project</Text>
-        <Pressable hitSlop={12} onPress={() => router.back()} accessibilityLabel="Close">
+        <Pressable hitSlop={12} onPress={() => goBack(router)} accessibilityLabel="Close">
           <X size={22} color={colors.text} />
         </Pressable>
       </View>
@@ -100,7 +101,7 @@ export default function NewProjectsScreen() {
             if (created) {
               router.replace({ pathname: "/post/[id]", params: { id: created.id, posted: "1" } });
             } else {
-              router.back();
+              goBack(router);
             }
           }
           return { error };

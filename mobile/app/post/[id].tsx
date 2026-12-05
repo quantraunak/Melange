@@ -13,6 +13,7 @@ import {
 import { WholeImage } from "@/components/WholeImage";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { goBack } from "@/lib/nav";
 import * as Haptics from "expo-haptics";
 import {
   CalendarDays,
@@ -205,7 +206,7 @@ export default function ProjectDetailScreen() {
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={styles.loading}>
           <ErrorBanner message={error || "Not found"} />
-          <Pressable onPress={() => router.back()} style={styles.closeInline}>
+          <Pressable onPress={() => goBack(router)} style={styles.closeInline}>
             <Text style={styles.closeInlineText}>Close</Text>
           </Pressable>
         </View>
@@ -237,7 +238,7 @@ export default function ProjectDetailScreen() {
         }}
         onKeepSwiping={() => {
           setCelebration(null);
-          router.back();
+          goBack(router);
         }}
       />
 
@@ -447,7 +448,7 @@ export default function ProjectDetailScreen() {
 
       {/* Top bar over the poster */}
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.glassBtn} accessibilityLabel="Close">
+        <Pressable onPress={() => goBack(router)} style={styles.glassBtn} accessibilityLabel="Close">
           <X size={20} color={colors.text} />
         </Pressable>
         {isMine ? (

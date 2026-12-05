@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { goBack } from "@/lib/nav";
 import { Trash2, X } from "lucide-react-native";
 
 import { ProjectForm, type SpotDraft } from "@/components/ProjectForm";
@@ -68,7 +69,7 @@ export default function EditProjectsScreen() {
               setExternalErr(error);
               return;
             }
-            router.back();
+            goBack(router);
           },
         },
       ]
@@ -91,7 +92,7 @@ export default function EditProjectsScreen() {
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
           <View style={{ width: 24 }} />
           <Text style={styles.headerTitle}>Project not found</Text>
-          <Pressable hitSlop={12} onPress={() => router.back()}>
+          <Pressable hitSlop={12} onPress={() => goBack(router)}>
             <X size={22} color={colors.text} />
           </Pressable>
         </View>
@@ -104,7 +105,7 @@ export default function EditProjectsScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <View style={{ width: 24 }} />
         <Text style={styles.headerTitle}>Edit project</Text>
-        <Pressable hitSlop={12} onPress={() => router.back()} accessibilityLabel="Close">
+        <Pressable hitSlop={12} onPress={() => goBack(router)} accessibilityLabel="Close">
           <X size={22} color={colors.text} />
         </Pressable>
       </View>
@@ -149,7 +150,7 @@ export default function EditProjectsScreen() {
           });
           const spotErr = error ? null : await saveSlots(post.id, v.spots);
           setBusy(false);
-          if (!error && !spotErr) router.back();
+          if (!error && !spotErr) goBack(router);
           return { error: error ?? spotErr };
         }}
       />
