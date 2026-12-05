@@ -95,8 +95,9 @@ export function MadeTogether() {
           .in("post_id", ids)
           .eq("status", "joined");
         const people = [...new Set([...posts.map((p) => p.owner_id as string), ...(members || []).map((m) => m.user_id as string)])];
-        const { data: profiles } = await supabase.from("profiles").select("user_id, name").in("user_id", people);
+        const { data: profiles } = await supabase.from("profiles").select("user_id, name, avatar_url").in("user_id", people);
         if (!live) return;
+        const avatar = new Map((profiles || []).map((p) => [p.user_id as string, (p.avatar_url as string | null) ?? null]));
         const name = new Map((profiles || []).map((p) => [p.user_id as string, (p.name as string).split(" ")[0]]));
         setRows(
           posts.map((p) => ({
@@ -104,7 +105,8 @@ export function MadeTogether() {
             title: p.title as string,
             // The story the team wrote when they finished, else the project's description.
             description: ((p.finished_story as string | null) ?? null) || ((p.description as string | null) ?? null),
-            photo: ((p.media_urls as string[] | null) ?? [])[0] ?? null,
+            // No photos: the poster's profile photo.
+            photo: ((p.media_urls as string[] | null) ?? [])[0] ?? avatar.get(p.owner_id as string) ?? null,
             credits: [
               name.get(p.owner_id as string),
               ...(members || [])

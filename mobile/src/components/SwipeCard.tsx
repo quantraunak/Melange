@@ -102,7 +102,12 @@ function Poster({
   /** Frame height in points, so we can request the pixels we will actually draw. */
   height: number;
 }) {
-  const urls = post.media_urls ?? [];
+  // A project with no photos shows its poster's profile photo instead.
+  const urls = post.media_urls?.length
+    ? post.media_urls
+    : !post.isPerson && post.creator?.avatar_url
+      ? [post.creator.avatar_url]
+      : [];
   const raw = urls[Math.min(imageIndex, Math.max(0, urls.length - 1))];
   // Overscan is part of the drawn area, so it is part of what we ask for.
   const uri = sized(raw, SCREEN_W + 48, height + 48);

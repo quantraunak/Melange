@@ -214,6 +214,8 @@ export default function ProjectDetailScreen() {
   }
 
   const { post, creator } = data;
+  // A project with no photos shows its poster's profile photo instead.
+  const photos = post.media_urls?.length ? post.media_urls : creator?.avatar_url ? [creator.avatar_url] : [];
   const isMine = !!userId && post.owner_id === userId;
   const roles = projectRoles(post);
   const dates = projectDates(post);
@@ -239,12 +241,12 @@ export default function ProjectDetailScreen() {
         }}
       />
 
-      <PhotoViewer photos={post.media_urls ?? []} index={viewing} onClose={() => setViewing(null)} />
+      <PhotoViewer photos={photos} index={viewing} onClose={() => setViewing(null)} />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.hero}>
-          {post.media_urls?.length ? (
+          {photos.length ? (
             <FlatList
-              data={post.media_urls}
+              data={photos}
               keyExtractor={(u, i) => `${i}-${u}`}
               horizontal
               pagingEnabled
@@ -273,7 +275,7 @@ export default function ProjectDetailScreen() {
               <Chip label={creator.role} tone="accent" />
             </ChipRow>
           ) : null}
-          {post.media_urls?.length ? <Text style={styles.title}>{post.title}</Text> : null}
+          {photos.length ? <Text style={styles.title}>{post.title}</Text> : null}
           {post.description ? <Text style={styles.logline}>{post.description}</Text> : null}
           {/* Finished: the story the team wrote, and the link to the work. */}
           {post.finished_at && (post.finished_story || post.finished_link) ? (
