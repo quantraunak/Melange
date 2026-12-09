@@ -26,8 +26,10 @@ import { useAuth } from "@/lib/auth";
 import {
   createStory,
   getCurrentTheme,
+  normalizeContactLink,
   searchPeople,
   STORY_MAX_CREDITS,
+  STORY_MAX_IMAGES,
   uploadStoryAssets,
   type StoryAsset,
   type StoryCredit,
@@ -41,8 +43,10 @@ import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 const LINE_MAX = 140;
 
 /**
- * Quick post, from Explore's +: one photo, one line, optionally who's in it
- * and whether it's for this week's theme. The four-step story form is for
+ * Quick post, from Explore's +: photos (up to STORY_MAX_IMAGES, the first is
+ * the cover), one line, optionally a link, who's in it and whether it's for
+ * this week's theme. No project needed: for work people already made
+ * together, on Melange or before it. The four-step story form is for
  * writing up a shoot; this is for "here's a photo I made today", which is
  * most of what people want to post and was the thing with no door.
  *
@@ -55,8 +59,9 @@ export default function QuickPostScreen() {
   const { userId } = useAuth();
   const params = useLocalSearchParams<{ theme?: string }>();
 
-  const [photo, setPhoto] = useState<StoryAsset | null>(null);
+  const [photos, setPhotos] = useState<StoryAsset[]>([]);
   const [line, setLine] = useState("");
+  const [link, setLink] = useState("");
   const [tags, setTags] = useState<TaggablePerson[]>([]);
   const [theme, setTheme] = useState<WeeklyTheme | null>(null);
   const [forTheme, setForTheme] = useState(params.theme === "1");
@@ -81,6 +86,12 @@ export default function QuickPostScreen() {
   }, []);
 
   const pick = async () => {
+    if (posting) return;
+    const room = STORY_MAX_IMAGES - photos.length;
+    if (room <= 0) {
+      Alert.alert("That's the limit", `Up to ${STORY_MAX_IMAGES} photos per post.`);
+      return;
+    }
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       Alert.alert("Photo access needed", "Allow photo access in Settings to post.");
@@ -88,11 +99,19 @@ export default function QuickPostScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      selectionLimit: room,
       quality: 0.85,
     });
-    if (result.canceled || !result.assets[0]) return;
-    const a = result.assets[0];
-    setPhoto({ kind: "local", uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height });
+    if (result.canceled || !result.assets.length) return;
+    const picked: StoryAsset[] = result.assets.map((a) => ({
+      kind: "local",
+      uri: a.uri,
+      mimeType: a.mimeType,
+      width: a.width,
+      height: a.height,
+    }));
+    setPhotos((prev) => [...prev, ...picked].slice(0, STORY_MAX_IMAGES));
     setError(null);
   };
 
@@ -108,12 +127,14 @@ export default function QuickPostScreen() {
 
   const post = async () => {
     if (!userId || posting) return;
-    if (!photo) return setError("Pick a photo.");
+    if (!photos.length) return setError("Pick a photo.");
     if (!line.trim()) return setError("Add a line about it.");
+    const { url: contactLink, error: linkErr } = normalizeContactLink(link);
+    if (linkErr) return setError(linkErr);
     setPosting(true);
     setError(null);
 
-    const { urls, error: upErr } = await uploadStoryAssets(userId, [photo], setProgress);
+    const { urls, error: upErr } = await uploadStoryAssets(userId, photos, setProgress);
     setProgress(null);
     if (upErr || !urls) {
       setPosting(false);
@@ -127,7 +148,7 @@ export default function QuickPostScreen() {
       story: "",
       mediaUrls: urls,
       credits,
-      contactLink: null,
+      contactLink,
       happenedOn: null,
       themeId: forTheme && theme ? theme.id : null,
     });
@@ -157,22 +178,51 @@ export default function QuickPostScreen() {
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <Pressable
-            onPress={pick}
-            disabled={posting}
-            style={({ pressed }) => [styles.photo, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-            accessibilityLabel={photo ? "Change photo" : "Choose a photo"}
-          >
-            {photo && photo.kind === "local" ? (
-              <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-            ) : (
-              <>
-                <ImagePlus size={28} color={colors.iconFaint} strokeWidth={1.6} />
-                <Text style={styles.photoText}>Choose a photo</Text>
-              </>
-            )}
-          </Pressable>
+          {photos.length === 0 ? (
+            <Pressable
+              onPress={pick}
+              disabled={posting}
+              style={({ pressed }) => [styles.photo, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Choose photos"
+            >
+              <ImagePlus size={28} color={colors.iconFaint} strokeWidth={1.6} />
+              <Text style={styles.photoText}>Choose photos</Text>
+              <Text style={styles.photoHint}>Up to {STORY_MAX_IMAGES}. The first is the cover.</Text>
+            </Pressable>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+              {photos.map((ph, i) => (
+                <View key={`${ph.kind === "local" ? ph.uri : i}-${i}`} style={styles.thumb}>
+                  {ph.kind === "local" ? (
+                    <Image source={{ uri: ph.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  ) : null}
+                  {i === 0 ? <Text style={styles.cover}>Cover</Text> : null}
+                  <Pressable
+                    onPress={() => setPhotos((prev) => prev.filter((_, k) => k !== i))}
+                    disabled={posting}
+                    hitSlop={8}
+                    style={styles.thumbRemove}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove photo ${i + 1}`}
+                  >
+                    <X size={14} color={colors.white} />
+                  </Pressable>
+                </View>
+              ))}
+              {photos.length < STORY_MAX_IMAGES ? (
+                <Pressable
+                  onPress={pick}
+                  disabled={posting}
+                  style={({ pressed }) => [styles.thumb, styles.thumbAdd, pressed && { opacity: 0.85 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add more photos"
+                >
+                  <ImagePlus size={22} color={colors.iconFaint} strokeWidth={1.6} />
+                </Pressable>
+              ) : null}
+            </ScrollView>
+          )}
 
           <Input
             value={line}
@@ -181,6 +231,16 @@ export default function QuickPostScreen() {
             maxLength={LINE_MAX}
             returnKeyType="done"
             accessibilityLabel="Caption"
+          />
+
+          <Input
+            value={link}
+            onChangeText={setLink}
+            placeholder="Link (optional): YouTube, Spotify, a site"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            accessibilityLabel="Link"
           />
 
           <TagPicker tags={tags} onAdd={addTag} onRemove={(id) => setTags((p) => p.filter((t) => t.user_id !== id))} />
@@ -205,7 +265,9 @@ export default function QuickPostScreen() {
         <View style={styles.footer}>
           {progress ? (
             <Text style={styles.progress}>
-              {progress.attempt > 1 ? "Uploading · retrying" : `Uploading · ${Math.round(progress.fraction * 100)}%`}
+              {progress.attempt > 1
+                ? "Uploading · retrying"
+                : `Uploading${progress.total > 1 ? ` ${progress.index} of ${progress.total}` : ""} · ${Math.round(progress.fraction * 100)}%`}
             </Text>
           ) : null}
           <Button title="Post" variant="primary" size="lg" fullWidth loading={posting} onPress={post} />
@@ -340,6 +402,43 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   photoText: { ...typography.caption, fontFamily: fonts.semibold, color: colors.textSecondary },
+  photoHint: { ...typography.caption, color: colors.textSecondary },
+  thumbs: { gap: spacing.sm },
+  thumb: {
+    width: 112,
+    height: 140,
+    borderRadius: radii.md,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceSunken,
+  },
+  thumbAdd: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+  },
+  thumbRemove: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.scrim,
+  },
+  cover: {
+    ...typography.caption,
+    position: "absolute",
+    left: 6,
+    bottom: 6,
+    paddingHorizontal: 6,
+    borderRadius: radii.sm,
+    overflow: "hidden",
+    color: colors.white,
+    backgroundColor: colors.scrim,
+  },
 
   tags: { gap: spacing.sm },
   tagChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
