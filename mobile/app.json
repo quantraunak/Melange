@@ -2,6 +2,7 @@
   "expo": {
     "name": "Melange",
     "slug": "melange",
+    "owner": "melange-app",
     "version": "2.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
