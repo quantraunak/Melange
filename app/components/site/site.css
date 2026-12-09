@@ -1,0 +1,164 @@
+/* The public site's look: new age 80s, pastel by day, moonlit navy by night.
+   Every color is a variable here, so changing one changes the whole site.
+   Contrast (WCAG): ink on every pastel 9.9+; moon on navy 9.1; cream on
+   navy 16; stamp orange on navy 6.3 (night only: on lavender it fails);
+   lipstick on lavender 4.4, so lipstick text is large only on lavender. */
+
+.site {
+  --lavender: #d9d1ee;
+  --powder: #cfe0ec;
+  --blush: #f4d6de;
+  --sage: #d6e5d3;
+  --cream: #fbf7f2;
+  --ink: #2a2540;
+  --night: #141a33;
+  --night-card: #1e2547;
+  --moon: #a9bedd;
+  --lipstick: #b3262f;
+  --stamp: #e8833a;
+
+  /* What a section paints with; night sections swap these. */
+  --bg: var(--lavender);
+  --fg: var(--ink);
+  --fg-soft: color-mix(in srgb, var(--ink) 78%, transparent);
+  --label: var(--ink);
+  --rule: color-mix(in srgb, var(--ink) 18%, transparent);
+  --btn-bg: var(--ink);
+  --btn-fg: var(--cream);
+
+  font-family: var(--font-site-sans), system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  overflow-x: hidden;
+}
+
+.site .night {
+  --bg: var(--night);
+  --fg: var(--cream);
+  --fg-soft: var(--moon);
+  --label: var(--stamp);
+  --rule: color-mix(in srgb, var(--moon) 30%, transparent);
+  --btn-bg: var(--moon);
+  --btn-fg: var(--night);
+  background: var(--bg);
+  color: var(--fg);
+}
+.site .day { --bg: var(--lavender); background: var(--bg); color: var(--fg); }
+.site .day-powder { --bg: var(--powder); background: var(--bg); color: var(--fg); }
+.site .day-cream { --bg: var(--cream); background: var(--bg); color: var(--fg); }
+.site .day-blush { --bg: var(--blush); background: var(--bg); color: var(--fg); }
+
+.site .serif { font-family: var(--font-site-serif), Georgia, serif; font-weight: 400; }
+.site .mono { font-family: var(--font-site-mono), ui-monospace, monospace; }
+
+/* Digicam date stamp. */
+.site .stamp {
+  font-family: var(--font-site-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.site .soft { color: var(--fg-soft); }
+
+/* Buttons: real links, one filled style, one outline. */
+.site .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  border: 1.5px solid var(--btn-bg);
+  transition: transform 0.15s ease;
+}
+.site .btn:hover { transform: translateY(-1px); }
+.site .btn-ghost { background: transparent; color: var(--fg); border-color: currentColor; }
+.site .btn-red { --btn-bg: var(--lipstick); --btn-fg: var(--cream); }
+
+.site a:focus-visible,
+.site button:focus-visible {
+  outline: 3px solid var(--stamp);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.site .btn:focus-visible { border-radius: 999px; }
+
+/* Film grain over photos and video: an SVG noise tile, no image file. */
+/* Give the element its own position (relative or absolute): this class
+   doesn't set one, so it never overrides a "fill the area" layout. */
+.site .grain { isolation: isolate; overflow: hidden; }
+.site .grain::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: grain 0.9s steps(4) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-4%, 3%); }
+  50% { transform: translate(3%, -2%); }
+  75% { transform: translate(-2%, -4%); }
+}
+
+/* A photo slot with nothing in it yet: says what goes there. */
+.site .slot-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding: 0.9rem;
+  background:
+    repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--fg) 6%, transparent) 14px 15px),
+    color-mix(in srgb, var(--fg) 7%, var(--bg));
+  border: 1.5px dashed color-mix(in srgb, var(--fg) 35%, transparent);
+  color: var(--fg);
+}
+
+/* Scrolling strips. Stopped for anyone with reduced motion on. */
+.site .marquee { display: flex; width: max-content; animation: marquee var(--speed, 45s) linear infinite; }
+.site .marquee.reverse { animation-direction: reverse; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* The options switcher bar. */
+.site .switcher {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.55rem 1rem;
+  background: var(--cream);
+  color: var(--ink);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  font-size: 0.8rem;
+}
+.site .switcher button {
+  min-height: 34px;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+.site .switcher button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+
+@media (prefers-reduced-motion: reduce) {
+  .site .marquee,
+  .site .grain::after { animation: none; }
+  .site .btn { transition: none; }
+}
