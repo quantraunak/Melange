@@ -161,8 +161,9 @@ export default function Signup() {
           <Logo size={40} />
           <Text style={styles.title}>Join Melange ✨</Text>
           <Text style={styles.subtitle}>
-            For California artists. Students, use your school email. Invited by a
-            friend? Use the email they invited, or paste their link below.
+            {params.invite
+              ? "You're invited. Sign up with any email."
+              : "For California artists. Students, use your school email. Invited by a friend? Use the email they invited, or paste their link below."}
           </Text>
         </View>
 
@@ -175,7 +176,7 @@ export default function Signup() {
             <Input
               value={email}
               onChangeText={setEmail}
-              placeholder="you@school.edu"
+              placeholder={params.invite ? "you@email.com" : "you@school.edu"}
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
