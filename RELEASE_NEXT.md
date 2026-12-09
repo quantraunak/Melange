@@ -25,10 +25,15 @@ bash scripts/apply-schema.sh supabase/schema/33_project_teams.sql
 bash scripts/apply-schema.sh supabase/schema/34_archive_posts.sql
 bash scripts/apply-schema.sh supabase/schema/35_story_and_school.sql
 bash scripts/apply-schema.sh supabase/schema/36_group_invite_links.sql
+bash scripts/apply-schema.sh supabase/schema/37_simpler_profile.sql
 ```
 
 36 is new: group invite links (one link, up to N sign-ups) made on the admin
 page's Invites tab. The admin page's "Make group link" fails until it's run.
+
+37 is new: "Skills I want to build" is optional, so the shorter profile setup
+can finish without it. Until it's run, the new app adds that one screen back
+at the end.
 
 Every file can be run again safely. They keep the App Store app that's out
 now working.

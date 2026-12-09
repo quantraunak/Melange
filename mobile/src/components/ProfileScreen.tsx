@@ -15,7 +15,6 @@ import {
   ArrowLeft,
   Ban,
   Flag,
-  MapPin,
   MessageCircle,
   Pencil,
   Settings as SettingsIcon,
@@ -52,7 +51,6 @@ import {
 } from "@/lib/db";
 import { sized } from "@/lib/imageUrl";
 import {
-  getOpenProjectsBy,
   getStoriesForUser,
   storyDate,
   type StoryWithAuthor,
@@ -106,7 +104,6 @@ export function ProfileScreen({
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [work, setWork] = useState<StoryWithAuthor[]>([]);
-  const [city, setCity] = useState<string | null>(null);
   const [trust, setTrust] = useState<ProfileTrust | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,10 +114,9 @@ export function ProfileScreen({
   const load = useCallback(async () => {
     if (!viewedId) return;
     setLoading(true);
-    const [p, stories, projects, t, on] = await Promise.all([
+    const [p, stories, t, on] = await Promise.all([
       getProfile(viewedId),
       getStoriesForUser(viewedId),
-      getOpenProjectsBy(viewedId),
       getProfileTrust(viewedId),
       getProjectsWorkedOn(viewedId),
     ]);
@@ -149,10 +145,6 @@ export function ProfileScreen({
     setError(p.error);
     setWork(stories.data);
     setTrust(t.data);
-    // Profiles carry no city of their own, so the one on their most recent
-    // open project stands in. It is the city they are actually working in,
-    // which is the thing a reader wants to know anyway.
-    setCity(projects.data?.find((pr) => pr.location)?.location ?? null);
     setLoading(false);
   }, [viewedId]);
 
@@ -316,27 +308,21 @@ export function ProfileScreen({
             <Text style={styles.name}>
               {profile.name}
             </Text>
-            {city ? (
-              <View style={styles.cityRow}>
-                <MapPin size={13} color={colors.iconFaint} strokeWidth={1.8} />
-                <Text style={styles.city}>
-                  {city}
-                </Text>
-              </View>
-            ) : null}
             <IdentityLine founding={profile.founding} scene={profile.scene} handle={profile.handle} />
+            {/* One star line: project reviews, else collab reviews. */}
             {reviews.length ? (
               <Text style={styles.stars}>
                 ★ {(reviews.reduce((n, r) => n + r.rating, 0) / reviews.length).toFixed(1)} · {reviews.length}{" "}
                 {reviews.length === 1 ? "review" : "reviews"}
               </Text>
-            ) : null}
+            ) : (
+              <RatingLine trust={trust} />
+            )}
             {badgeLine(profile, inviter) ? <Text style={styles.badge}>{badgeLine(profile, inviter)}</Text> : null}
             {/* A school someone typed in without a school email: shown, not "verified". */}
             {profile.school && profile.badge !== "student" && profile.badge !== "alum" ? (
               <Text style={styles.city}>{profile.school}</Text>
             ) : null}
-            <RatingLine trust={trust} />
           </View>
         </View>
 
@@ -355,12 +341,6 @@ export function ProfileScreen({
           <Text style={styles.line}>
             <Text style={styles.lineLabel}>Looking for: </Text>
             {profile.seeks.map((m) => categoryLabel(m, profile.seeks_other)).join(", ")}
-          </Text>
-        ) : null}
-        {profile.grows?.length ? (
-          <Text style={styles.line}>
-            <Text style={styles.lineLabel}>Skills I want to build: </Text>
-            {profile.grows.map((m) => categoryLabel(m, profile.grows_other)).join(", ")}
           </Text>
         ) : null}
 
@@ -420,9 +400,10 @@ export function ProfileScreen({
 
         <ProfileAbout profile={profile} />
 
+        {/* Empty: only you see it, so you know where your work goes. */}
+        {work.length || isMe ? (
         <View style={styles.block}>
           <Text style={styles.eyebrow}>Showcase</Text>
-          <Text style={styles.hint}>Things {profile.name.split(" ")[0]} has made, and who with.</Text>
           {work.length === 0 ? (
             <Text style={styles.muted}>Nothing posted yet.</Text>
           ) : (
@@ -471,6 +452,7 @@ export function ProfileScreen({
             })
           )}
         </View>
+        ) : null}
 
         {shownProjects.length ? (
           <View style={styles.block}>
@@ -598,7 +580,6 @@ const styles = StyleSheet.create({
   identity: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   hero: { width: "100%", aspectRatio: 1, borderRadius: radii.lg, backgroundColor: colors.surfaceSunken, marginBottom: spacing.lg },
   name: { ...typography.display2, color: colors.text },
-  cityRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs },
   city: { ...typography.caption, color: colors.textSecondary },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.lg },
   linkRow: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.lg },

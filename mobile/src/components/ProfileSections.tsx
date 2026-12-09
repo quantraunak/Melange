@@ -176,16 +176,13 @@ export function ProfileTrustSections({
   trust: ProfileTrust | null;
   onOpenPerson: (userId?: string) => void;
 }) {
+  // Only sections with something in them: no "nothing yet" placeholders.
   return (
     <>
+      {trust?.past_collabs.length ? (
       <View style={styles.block}>
         <Text style={styles.eyebrow}>Past collabs</Text>
-        {!trust?.past_collabs.length ? (
-          <Text style={styles.muted}>
-            None confirmed yet. One shows here once both people review each other.
-          </Text>
-        ) : (
-          trust.past_collabs.map((c) => (
+        {trust.past_collabs.map((c) => (
             <Pressable
               key={c.match_id}
               onPress={() => onOpenPerson(c.with.user_id)}
@@ -203,20 +200,14 @@ export function ProfileTrustSections({
               </View>
               <Stars rating={c.rating} size={11} />
             </Pressable>
-          ))
-        )}
+        ))}
       </View>
+      ) : null}
 
+      {trust?.reviews.length ? (
       <View style={styles.block}>
-        <Text style={styles.eyebrow}>
-          {trust?.review_count ? `Reviews (${trust.review_count})` : "Reviews"}
-        </Text>
-        {!trust?.reviews.length ? (
-          <Text style={styles.muted}>
-            No reviews yet. They appear once both people on a collab have written one.
-          </Text>
-        ) : (
-          trust.reviews.map((r) => (
+        <Text style={styles.eyebrow}>Collab reviews</Text>
+        {trust.reviews.map((r) => (
             <View key={r.id} style={styles.review}>
               <Pressable style={styles.reviewHead} onPress={() => onOpenPerson(r.reviewer.user_id)}>
                 <Avatar creator={r.reviewer} size="sm" />
@@ -235,9 +226,9 @@ export function ProfileTrustSections({
                 </View>
               ) : null}
             </View>
-          ))
-        )}
+        ))}
       </View>
+      ) : null}
     </>
   );
 }
