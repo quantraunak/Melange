@@ -177,7 +177,7 @@ export default function EditProfileScreen() {
     setError(null);
 
     if (`${school.trim()}|${graduated ? "alum" : "student"}|${gradYear}` !== savedSchool) {
-      const sErr = await setSchool(school.trim(), graduated, gradYear ? Number(gradYear) : null);
+      const sErr = await setSchool(school.trim(), graduated, school.trim() && gradYear ? Number(gradYear) : null);
       if (sErr) {
         setSaving(false);
         setError(sErr);
@@ -288,22 +288,25 @@ export default function EditProfileScreen() {
               />
             </Field>
 
-            {/* Everyone can add a school; only a school email makes it "Verified". */}
-            {true ? (
-              <Field label={hasSchool ? "School" : "School (optional)"}>
+            {/* Everyone can add a school. Student or alum is only for a
+                school email: it's what the verified badge says. */}
+            <Field label={hasSchool ? "School" : "School (optional)"}>
+              {hasSchool ? (
                 <ChipRow>
                   <Chip label="Current student" size="sm" selected={graduated === false} onPress={() => setGraduated(false)} />
                   <Chip label="Alum" size="sm" selected={graduated === true} onPress={() => setGraduated(true)} />
                 </ChipRow>
-                <Input value={school} onChangeText={setSchoolName} placeholder="Your school" />
+              ) : null}
+              <Input value={school} onChangeText={setSchoolName} placeholder="Your school" />
+              {hasSchool || school.trim() ? (
                 <Input
                   value={gradYear}
                   onChangeText={(t) => setGradYear(t.replace(/\D/g, "").slice(0, 4))}
                   placeholder={graduated ? "Year you graduated" : "Graduation year (optional)"}
                   keyboardType="number-pad"
                 />
-              </Field>
-            ) : null}
+              ) : null}
+            </Field>
 
             <Field label="I make">
               <CategoryPicker value={makes} onChange={setMakes} other={makesOther} onOtherChange={setMakesOther} />
