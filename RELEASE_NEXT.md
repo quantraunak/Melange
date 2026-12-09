@@ -24,7 +24,11 @@ bash scripts/apply-schema.sh supabase/schema/32_who_can_join.sql
 bash scripts/apply-schema.sh supabase/schema/33_project_teams.sql
 bash scripts/apply-schema.sh supabase/schema/34_archive_posts.sql
 bash scripts/apply-schema.sh supabase/schema/35_story_and_school.sql
+bash scripts/apply-schema.sh supabase/schema/36_group_invite_links.sql
 ```
+
+36 is new: group invite links (one link, up to N sign-ups) made on the admin
+page's Invites tab. The admin page's "Make group link" fails until it's run.
 
 Every file can be run again safely. They keep the App Store app that's out
 now working.
