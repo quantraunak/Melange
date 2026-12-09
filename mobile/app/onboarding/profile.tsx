@@ -61,8 +61,6 @@ export default function ProfileSetupScreen() {
   const [bio, setBio] = useState("");
   const [scene, setSceneChoice] = useState<Scene | "outside" | null>(null);
   const [graduated, setGraduated] = useState<boolean | null>(null);
-  /** Not in school (only for people who didn't join with a school email). */
-  const [noSchool, setNoSchool] = useState(false);
   const [school, setSchoolName] = useState("");
   const [gradYear, setGradYear] = useState("");
   const [schools, setSchools] = useState<string[]>([]);
@@ -113,7 +111,8 @@ export default function ProfileSetupScreen() {
       setGrowsOther(data.grows_other ?? "");
       setInstagram(data.instagram_url ?? "");
       setReel(data.reel_url ?? "");
-      setStep(data.adult_at && data.conduct_at ? "school" : "rules");
+      const verified = data.badge === "student" || data.badge === "alum";
+      setStep(data.adult_at && data.conduct_at ? (verified ? "school" : "photos") : "rules");
       getSchoolNames().then((s) => live && setSchools(s));
     })();
     return () => {
@@ -126,16 +125,18 @@ export default function ProfileSetupScreen() {
   const steps: Step[] = useMemo(
     () => [
       ...(profile && !(profile.adult_at && profile.conduct_at) ? (["rules"] as Step[]) : []),
-      // School first, for everyone: it's how people find classmates.
-      "school",
+      // School email: school first, it's how people find classmates.
+      // Invited: school is optional, near the end.
+      ...(hasSchool ? (["school"] as Step[]) : []),
       "photos",
       "about",
       "makes",
       "seeks",
       "grows",
+      ...(hasSchool ? [] : (["school"] as Step[])),
       "links",
     ],
-    [profile]
+    [profile, hasSchool]
   );
   const at = Math.max(0, steps.indexOf(step));
 
@@ -197,8 +198,12 @@ export default function ProfileSetupScreen() {
         return e3;
       }
       case "school": {
-        if (noSchool && !hasSchool) return setSchool("", false, null);
-        if (graduated === null) return hasSchool ? "Pick current student or alum." : "Pick one.";
+        if (!hasSchool) {
+          // Optional: an empty box just moves on.
+          if (school.trim() && gradYear && !/^\d{4}$/.test(gradYear)) return "Graduation year looks like 2027.";
+          return setSchool(school.trim(), false, school.trim() && gradYear ? Number(gradYear) : null);
+        }
+        if (graduated === null) return "Pick current student or alum.";
         if (!school.trim()) return "Pick or type your school.";
         if (gradYear && !/^\d{4}$/.test(gradYear)) return "Graduation year looks like 2027.";
         if (graduated && !gradYear) return "Add the year you graduated.";
@@ -371,14 +376,13 @@ export default function ProfileSetupScreen() {
 
         {step === "school" ? (
           <>
-            <Text style={styles.title}>Your school</Text>
-            <ChipRow>
-              <Chip label="Current student" selected={!noSchool && graduated === false} onPress={() => { setNoSchool(false); setGraduated(false); }} />
-              <Chip label="Alum" selected={!noSchool && graduated === true} onPress={() => { setNoSchool(false); setGraduated(true); }} />
-              {!hasSchool ? <Chip label="Not in school" selected={noSchool} onPress={() => { setNoSchool(true); setGraduated(null); }} /> : null}
-            </ChipRow>
-            {noSchool ? null : (
-            <>
+            <Text style={styles.title}>{hasSchool ? "Your school" : "School (optional)"}</Text>
+            {hasSchool ? (
+              <ChipRow>
+                <Chip label="Current student" selected={graduated === false} onPress={() => setGraduated(false)} />
+                <Chip label="Alum" selected={graduated === true} onPress={() => setGraduated(true)} />
+              </ChipRow>
+            ) : null}
             <Field label="School">
               <Input value={school} onChangeText={setSchoolName} placeholder="Start typing, like UCLA" />
             </Field>
@@ -389,6 +393,7 @@ export default function ProfileSetupScreen() {
                 ))}
               </ChipRow>
             ) : null}
+            {hasSchool || school.trim() ? (
             <Field label={graduated ? "Year you graduated" : "Graduation year (optional)"}>
               <Input
                 value={gradYear}
@@ -397,8 +402,7 @@ export default function ProfileSetupScreen() {
                 keyboardType="number-pad"
               />
             </Field>
-            </>
-            )}
+            ) : null}
           </>
         ) : null}
 
@@ -451,7 +455,7 @@ export default function ProfileSetupScreen() {
 
       <View style={styles.footer}>
         <Button
-          title={at === steps.length - 1 ? "Finish" : "Next"}
+          title={at === steps.length - 1 ? "Finish" : step === "school" && !hasSchool && !school.trim() ? "Skip" : "Next"}
           variant="primary"
           size="lg"
           fullWidth
