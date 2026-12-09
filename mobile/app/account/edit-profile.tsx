@@ -162,7 +162,7 @@ export default function EditProfileScreen() {
       photos.length < 1 ? "Keep at least one photo besides your profile photo." :
       !makes.length ? "Pick at least one thing you make." :
       !seeks.length ? "Pick who you're looking for." :
-      grows.length < 1 || grows.length > 2 ? "Pick 1 or 2 skills you want to build." :
+      grows.length > 2 ? "Pick up to 2 skills you want to build." :
       (makes.includes("other") && !makesOther.trim()) ||
       (seeks.includes("other") && !seeksOther.trim()) ||
       (grows.includes("other") && !growsOther.trim()) ? "Type a few words for Other." :
@@ -314,7 +314,7 @@ export default function EditProfileScreen() {
             <Field label="I'm looking for">
               <CategoryPicker value={seeks} onChange={setSeeks} other={seeksOther} onOtherChange={setSeeksOther} />
             </Field>
-            <Field label="Skills I want to build" hint="What skills do you want to build for your portfolio? Pick 1 or 2.">
+            <Field label="Skills I want to build (optional)" hint="Pick up to 2.">
               <CategoryPicker value={grows} onChange={setGrows} other={growsOther} onOtherChange={setGrowsOther} max={2} />
             </Field>
 

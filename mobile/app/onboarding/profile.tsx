@@ -28,13 +28,12 @@ import {
   tidyHandle,
 } from "@/lib/join";
 import { clearFreshSignup } from "@/lib/onboarding";
-import { normalizeSocialUrl } from "@/lib/reviews";
 import { isScene, setScene, type Scene } from "@/lib/scenes";
 import { useSetup } from "@/lib/setup";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 
-type Step = "rules" | "photos" | "about" | "school" | "makes" | "seeks" | "grows" | "links";
+type Step = "rules" | "photos" | "about" | "work" | "school" | "grows";
 
 /**
  * Finish your profile. Everyone lands here after sign-up, and anyone whose
@@ -72,8 +71,6 @@ export default function ProfileSetupScreen() {
   const [seeksTouched, setSeeksTouched] = useState(false);
   const [grows, setGrows] = useState<string[]>([]);
   const [growsOther, setGrowsOther] = useState("");
-  const [instagram, setInstagram] = useState("");
-  const [reel, setReel] = useState("");
 
   useEffect(() => {
     clearFreshSignup();
@@ -109,10 +106,7 @@ export default function ProfileSetupScreen() {
       setSeeksTouched((data.seeks ?? []).length > 0);
       setGrows(data.grows ?? []);
       setGrowsOther(data.grows_other ?? "");
-      setInstagram(data.instagram_url ?? "");
-      setReel(data.reel_url ?? "");
-      const verified = data.badge === "student" || data.badge === "alum";
-      setStep(data.adult_at && data.conduct_at ? (verified ? "school" : "photos") : "rules");
+      setStep(data.adult_at && data.conduct_at ? "photos" : "rules");
       getSchoolNames().then((s) => live && setSchools(s));
     })();
     return () => {
@@ -122,21 +116,20 @@ export default function ProfileSetupScreen() {
 
   // Verified by a school email: they can't skip the school.
   const hasSchool = profile?.badge === "student" || profile?.badge === "alum";
+  const [needGrows, setNeedGrows] = useState(false);
   const steps: Step[] = useMemo(
     () => [
       ...(profile && !(profile.adult_at && profile.conduct_at) ? (["rules"] as Step[]) : []),
-      // School email: school first, it's how people find classmates.
-      // Invited: school is optional, near the end.
-      ...(hasSchool ? (["school"] as Step[]) : []),
       "photos",
       "about",
-      "makes",
-      "seeks",
-      "grows",
-      ...(hasSchool ? [] : (["school"] as Step[])),
-      "links",
+      "work",
+      // Last, and optional unless they joined with a school email.
+      "school",
+      // Only until 37_simpler_profile.sql is run: the database still asks
+      // for 1 or 2 skills, and says so when Finish is pressed.
+      ...(needGrows ? (["grows"] as Step[]) : []),
     ],
-    [profile, hasSchool]
+    [profile, needGrows]
   );
   const at = Math.max(0, steps.indexOf(step));
 
@@ -209,20 +202,15 @@ export default function ProfileSetupScreen() {
         if (graduated && !gradYear) return "Add the year you graduated.";
         return setSchool(school.trim(), graduated, gradYear ? Number(gradYear) : null);
       }
-      case "makes": {
+      case "work": {
         if (!makes.length) return "Pick at least one thing you make.";
         if (makes.includes("other") && !makesOther.trim()) return "Type a few words for Other.";
+        if (!seeks.length) return "Pick at least one kind of person you're looking for.";
+        if (seeks.includes("other") && !seeksOther.trim()) return "Type a few words for Other.";
         const { error: e } = await updateProfile(userId, {
           makes,
           makes_other: makes.includes("other") ? makesOther.trim() : null,
           role: roleFromMakes(makes, makesOther),
-        });
-        return e;
-      }
-      case "seeks": {
-        if (!seeks.length) return "Pick at least one kind of person you're looking for.";
-        if (seeks.includes("other") && !seeksOther.trim()) return "Type a few words for Other.";
-        const { error: e } = await updateProfile(userId, {
           seeks,
           seeks_other: seeks.includes("other") ? seeksOther.trim() : null,
         });
@@ -234,13 +222,6 @@ export default function ProfileSetupScreen() {
         const { error: e } = await updateProfile(userId, {
           grows,
           grows_other: grows.includes("other") ? growsOther.trim() : null,
-        });
-        return e;
-      }
-      case "links": {
-        const { error: e } = await updateProfile(userId, {
-          instagram_url: normalizeSocialUrl("instagram", instagram),
-          reel_url: reel.trim() || null,
         });
         return e;
       }
@@ -264,6 +245,11 @@ export default function ProfileSetupScreen() {
       const { missing, error: cErr } = await completeProfile();
       if (cErr) {
         setError(cErr);
+        return;
+      }
+      if (missing.length === 1 && /skills you want to build/.test(missing[0]) && step !== "grows") {
+        setNeedGrows(true);
+        setStep("grows");
         return;
       }
       if (missing.length) {
@@ -406,18 +392,11 @@ export default function ProfileSetupScreen() {
           </>
         ) : null}
 
-        {step === "makes" ? (
+        {step === "work" ? (
           <>
             <Text style={styles.title}>I make</Text>
-            <Text style={styles.body}>Pick everything you do.</Text>
             <CategoryPicker value={makes} onChange={setMakes} other={makesOther} onOtherChange={setMakesOther} />
-          </>
-        ) : null}
-
-        {step === "seeks" ? (
-          <>
-            <Text style={styles.title}>I&apos;m looking for</Text>
-            <Text style={styles.body}>Who you want to make things with. We picked a few from what you make; change them.</Text>
+            <Text style={[styles.title, { marginTop: spacing.xl }]}>I&apos;m looking for</Text>
             <CategoryPicker
               value={seeks}
               onChange={(v) => {
@@ -438,17 +417,6 @@ export default function ProfileSetupScreen() {
           </>
         ) : null}
 
-        {step === "links" ? (
-          <>
-            <Text style={styles.title}>Links to your work (optional)</Text>
-            <Field label="Instagram">
-              <Input value={instagram} onChangeText={setInstagram} placeholder="@yourname" autoCapitalize="none" autoCorrect={false} />
-            </Field>
-            <Field label="Portfolio, reel or website">
-              <Input value={reel} onChangeText={setReel} placeholder="vimeo.com/you" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-            </Field>
-          </>
-        ) : null}
 
         <ErrorBanner message={error} />
       </ScrollView>
