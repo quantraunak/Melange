@@ -116,13 +116,35 @@ async function adminInvite(formData: FormData) {
   revalidatePath(PATH);
 }
 
+/** One link many friends can use (36_group_invite_links.sql). */
+async function adminGroupInvite(formData: FormData) {
+  "use server";
+  if (!(await isAuthed())) return;
+  const admin = adminClient();
+  if (!admin) return;
+  const uses = Math.min(1000, Math.max(2, Number(formData.get("max_uses") || 0) || 50));
+  const days = Math.min(90, Math.max(1, Number(formData.get("days") || 0) || 30));
+  const { data: token } = await admin.rpc("new_invite_token");
+  if (typeof token !== "string") return;
+  await admin.from("personal_invites").insert({
+    token,
+    inviter_id: null,
+    email: null,
+    badge: "melange",
+    max_uses: uses,
+    expires_at: new Date(Date.now() + days * 86400000).toISOString(),
+  });
+  revalidatePath(PATH);
+}
+
 async function adminCancelInvite(formData: FormData) {
   "use server";
   if (!(await isAuthed())) return;
   const admin = adminClient();
   const id = String(formData.get("id") || "");
   if (!admin || !id) return;
-  await admin.from("personal_invites").update({ canceled_at: new Date().toISOString() }).eq("id", id).is("used_at", null);
+  // A group link has a used_at once anyone joins, so it's canceled by id alone.
+  await admin.from("personal_invites").update({ canceled_at: new Date().toISOString() }).eq("id", id).is("canceled_at", null);
   revalidatePath(PATH);
 }
 
@@ -336,10 +358,24 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       canceled_at: string | null;
       used_by: string | null;
       used_at: string | null;
+      max_uses?: number | null;
+      uses?: number;
     }[];
     await loadPeople([...rows.map((r) => r.inviter_id), ...rows.map((r) => r.used_by)]);
     const status = (r: (typeof rows)[number]) =>
-      r.used_at ? "used" : r.canceled_at ? "canceled" : isPast(r.expires_at) ? "expired" : "open";
+      r.canceled_at
+        ? "canceled"
+        : r.max_uses
+          ? (r.uses ?? 0) >= r.max_uses
+            ? "full"
+            : isPast(r.expires_at)
+              ? "expired"
+              : "open"
+          : r.used_at
+            ? "used"
+            : isPast(r.expires_at)
+              ? "expired"
+              : "open";
 
     body = (
       <div className="space-y-6">
@@ -362,18 +398,35 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <button className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white">Make invite</button>
         </form>
 
+        <form action={adminGroupInvite} className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 text-sm">
+          <h2 className="font-semibold text-gray-900">Group link</h2>
+          <p className="text-gray-500">
+            One link for lots of friends: anyone can join with it until it&apos;s used up or expires. They show as
+            &quot;Invited by Melange&quot;. Only send it to people you know; cancel it here any time.
+          </p>
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="flex items-center gap-2">
+              Up to <input name="max_uses" inputMode="numeric" defaultValue="50" className={`w-20 ${field}`} /> people
+            </label>
+            <label className="flex items-center gap-2">
+              for <input name="days" inputMode="numeric" defaultValue="30" className={`w-16 ${field}`} /> days
+            </label>
+          </div>
+          <button className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white">Make group link</button>
+        </form>
+
         <div className="space-y-2">
           {rows.map((r) => (
             <div key={r.id} className="bg-white border border-gray-200 rounded-xl p-3 text-sm flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="font-semibold capitalize w-16">{status(r)}</span>
-              <span>{r.email ?? "Text link"}</span>
+              <span>{r.max_uses ? `Group link · ${r.uses ?? 0} of ${r.max_uses} joined` : r.email ?? "Text link"}</span>
               <span className="text-gray-500">
                 {r.badge === "melange" ? "Invited by Melange" : r.badge === "consultant" ? "Melange consultant" : r.badge === "alum" ? `${r.school ?? "?"} alum, ${r.grad_year ?? "?"}` : "Invited by a member"}
               </span>
               <span className="text-gray-500">
                 from {r.inviter_id ? <PersonLine p={people.get(r.inviter_id)} people={people} /> : "Melange (admin)"}
               </span>
-              {r.used_by ? (
+              {r.used_by && !r.max_uses ? (
                 <span className="text-gray-500">
                   joined as <PersonLine p={people.get(r.used_by)} people={people} />
                 </span>
