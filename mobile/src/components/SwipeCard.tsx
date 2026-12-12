@@ -62,7 +62,8 @@ export function personCard(p: ScenePerson): DeckCard {
     looking_for: null,
     location: sceneLabel(p.scene),
     compensation: null,
-    media_urls: p.portfolio_urls,
+    // Someone with only a profile photo (one photo is enough since 38) shows that.
+    media_urls: p.portfolio_urls.length ? p.portfolio_urls : p.avatar_url ? [p.avatar_url] : [],
     is_active: true,
     created_at: "",
     creator: {

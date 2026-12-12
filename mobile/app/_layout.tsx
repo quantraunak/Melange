@@ -16,6 +16,7 @@ import {
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { MatchesProvider } from "@/lib/matches";
 import { SetupProvider, useSetup } from "@/lib/setup";
+import { getPendingSpot } from "@/lib/join";
 import { supabase } from "@/lib/supabase";
 import { HeartBanner } from "@/components/HeartBanner";
 import * as Notifications from "expo-notifications";
@@ -49,14 +50,22 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       return;
     }
     // Just finished setting up: the project you were invited into, if
-    // there is one (33_project_teams.sql), else the Ideas page. Signed in: Discover.
+    // there is one (33_project_teams.sql), else Discover. (Ideas used to
+    // come first; it's one tap away on Discover.) Signed in: Discover.
     if (inSetup) {
+      // A spot picked on a shared project page: that project, where it's
+      // asked for (ProjectTeam).
+      const spot = getPendingSpot();
+      if (spot) {
+        router.replace({ pathname: "/post/[id]", params: { id: spot.postId } });
+        return;
+      }
       supabase
         .rpc("my_invited_project")
         .then(({ data }) =>
           typeof data === "string"
             ? router.replace({ pathname: "/post/[id]", params: { id: data } })
-            : router.replace("/ideas")
+            : router.replace("/(tabs)/connect")
         );
     }
     else if (inAuth) router.replace("/(tabs)/connect");

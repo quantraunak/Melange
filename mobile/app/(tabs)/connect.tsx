@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 
 import { MatchCelebration } from "@/components/MatchCelebration";
 import {
+  personCard,
   SwipeCard,
   SwipeCardBehind,
   type DeckCard,
@@ -75,7 +76,7 @@ export default function DiscoverScreen() {
 
   const [posts, setPosts] = useState<PostWithCreator[]>([]);
   /** People from my scene, dealt after the last project. */
-  const [, setPeople] = useState<ScenePerson[]>([]);
+  const [people, setPeople] = useState<ScenePerson[]>([]);
   /**
    * Whether the people request has answered at least once. Until it has, an
    * empty deck is still loading: saying "all caught up" and then dealing
@@ -264,10 +265,13 @@ export default function DiscoverScreen() {
   }, [posts, teams]);
 
   const deck = useMemo<DeckCard[]>(
-    // Projects only: swiping is for joining projects. People are found by
-    // name or @username in "Looking for", or from a project's team.
-    () => (replay ? replay.cards : posts.map((p) => ({ ...p, ...(teams[p.id] ?? {}) }))),
-    [replay, posts, teams]
+    // Projects first. When they run out, people from my area: with only a
+    // handful of projects on Melange the deck used to end after four cards.
+    () =>
+      replay
+        ? replay.cards
+        : [...posts.map((p) => ({ ...p, ...(teams[p.id] ?? {}) })), ...people.map(personCard)],
+    [replay, posts, teams, people]
   );
 
   // Owners' school and badge, read once per batch of projects.

@@ -9,4 +9,8 @@ SELECT
   exists(SELECT 1 FROM information_schema.columns
          WHERE table_name = 'collab_posts' AND column_name = 'archived_at')        AS "34 archive",
   exists(SELECT 1 FROM information_schema.columns
-         WHERE table_name = 'collab_posts' AND column_name = 'finished_story')     AS "35 story and school";
+         WHERE table_name = 'collab_posts' AND column_name = 'finished_story')     AS "35 story and school",
+  exists(SELECT 1 FROM information_schema.columns
+         WHERE table_name = 'personal_invites' AND column_name = 'max_uses')       AS "36 group invite links",
+  exists(SELECT 1 FROM information_schema.columns
+         WHERE table_name = 'personal_invites' AND column_name = 'share_link')     AS "38 open door";

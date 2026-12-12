@@ -22,7 +22,9 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Melange needs access to your photo library so you can pick photos for your profile and posts."
       },
-      "associatedDomains": []
+      "associatedDomains": [
+        "applinks:melange-psi.vercel.app"
+      ]
     },
     "plugins": [
       "expo-router",

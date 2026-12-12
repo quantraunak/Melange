@@ -67,13 +67,8 @@ export default function Welcome() {
     setPage(Math.round(x / width));
   };
 
-  const next = () => {
-    if (page < SLIDES.length - 1) {
-      listRef.current?.scrollToIndex({ index: page + 1, animated: true });
-    } else {
-      router.push("/(auth)/signup");
-    }
-  };
+  // Straight to sign-up: the slides are there to swipe, not to tap through.
+  const next = () => router.push("/(auth)/signup");
 
   const renderItem: ListRenderItem<Slide> = ({ item }) => (
     <View style={[styles.slide, { width }]}>
@@ -119,7 +114,7 @@ export default function Welcome() {
           onPress={next}
         >
           <Text style={{ ...typography.headline, color: colors.onBrand }}>
-            {page === SLIDES.length - 1 ? "Get started" : "Next"}
+            Get started
           </Text>
         </Button>
         <Text style={styles.foot} onPress={() => router.push("/(auth)/login")}>

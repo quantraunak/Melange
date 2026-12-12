@@ -12,6 +12,7 @@ import { colors, fonts, GUTTER, spacing, typography } from "@/lib/theme";
 const STATUS: Record<ReturnType<typeof inviteStatus>, string> = {
   open: "Open",
   used: "Joined",
+  full: "Full",
   canceled: "Canceled",
   expired: "Expired",
 };
@@ -71,7 +72,13 @@ export default function MyInvitesScreen() {
             return (
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.who}>{item.email ?? "Text link"}</Text>
+                  <Text style={styles.who}>
+                    {item.share_link
+                      ? `On your shared links · ${item.uses ?? 0} of ${item.max_uses} joined`
+                      : item.max_uses
+                        ? `Group link · ${item.uses ?? 0} of ${item.max_uses} joined`
+                        : item.email ?? "Text link"}
+                  </Text>
                   <Text style={styles.meta}>
                     {STATUS[st]}
                     {st === "open" ? ` · until ${new Date(item.expires_at).toLocaleDateString([], { month: "short", day: "numeric" })}` : ""}

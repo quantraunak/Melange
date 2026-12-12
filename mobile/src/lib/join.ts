@@ -110,13 +110,20 @@ export type Invite = {
   canceled_at: string | null;
   used_by: string | null;
   used_at: string | null;
+  /** 36_group_invite_links.sql: a link for up to max_uses sign-ups. */
+  max_uses?: number | null;
+  uses?: number;
+  /** 38_open_door.sql: the code that goes on my shared links. */
+  share_link?: boolean;
 };
 
-export type InviteStatus = "open" | "used" | "canceled" | "expired";
+export type InviteStatus = "open" | "used" | "full" | "canceled" | "expired";
 
 export function inviteStatus(i: Invite): InviteStatus {
-  if (i.used_at) return "used";
   if (i.canceled_at) return "canceled";
+  if (i.max_uses) {
+    if ((i.uses ?? 0) >= i.max_uses) return "full";
+  } else if (i.used_at) return "used";
   if (Date.parse(i.expires_at) <= Date.now()) return "expired";
   return "open";
 }
@@ -134,6 +141,36 @@ export function inviteMessage(token: string, forEmail: boolean): string {
       : "This link works once and for 7 days.",
     inviteUrl(token),
   ].join("\n\n");
+}
+
+/** The message that goes with a group link. */
+export function groupInviteMessage(token: string): string {
+  return [
+    "Come join me on Melange, where California creatives find people to make things with ✨",
+    "This link works for a group of friends, for 2 weeks.",
+    inviteUrl(token),
+  ].join("\n\n");
+}
+
+/**
+ * My group link (38_open_door.sql): the open one, or a new one for 20
+ * people and 14 days. fresh makes a new one even if one is open.
+ */
+export async function myGroupInvite(fresh = false): Promise<{ data: Invite | null; error: string | null }> {
+  try {
+    const { data, error } = await supabase.rpc("my_group_invite", { p_new: fresh });
+    if (error) {
+      return {
+        data: null,
+        error: /my_group_invite/.test(error.message) && /(does not exist|schema cache|could not find)/i.test(error.message)
+          ? "Group links need the latest database update (38_open_door.sql)."
+          : clean(error.message),
+      };
+    }
+    return { data: data as Invite, error: null };
+  } catch (err) {
+    return { data: null, error: errMsg(err) };
+  }
 }
 
 /** email null makes a one-time link to text. */
@@ -174,10 +211,44 @@ export async function cancelInvite(id: string): Promise<string | null> {
   }
 }
 
+/**
+ * An invite code that came in on a link (/i/CODE, or ?i=CODE on a shared
+ * project, profile or event) before there was an account. Sign-up fills it in.
+ */
+let pendingInvite: string | null = null;
+export function setPendingInvite(code: string | null) {
+  pendingInvite = code ? inviteCodeFrom(code) || null : null;
+}
+export function getPendingInvite(): string | null {
+  return pendingInvite;
+}
+
+/**
+ * The spot someone tapped on a shared project page (?spot=), kept until they
+ * have an account: the project page asks for it then, so they don't have to
+ * find it again.
+ */
+let pendingSpot: { postId: string; slotId: string } | null = null;
+export function setPendingSpot(spot: { postId: string; slotId: string } | null) {
+  pendingSpot = spot;
+}
+export function getPendingSpot(): { postId: string; slotId: string } | null {
+  return pendingSpot;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A project link with a spot on it (.../p/<id>?spot=<id>, or melange://post/<id>?spot=<id>). */
+export function spotFromLink(raw: string): { postId: string; slotId: string } | null {
+  const post = /\/(?:p|post)\/([0-9a-f-]{36})/i.exec(raw)?.[1];
+  const slot = /[?&]spot=([0-9a-f-]{36})/i.exec(raw)?.[1];
+  return post && slot && UUID_RE.test(post) && UUID_RE.test(slot) ? { postId: post, slotId: slot } : null;
+}
+
 /** A pasted link or code, reduced to the code. */
 export function inviteCodeFrom(raw: string): string {
   const s = raw.trim();
-  const m = /\/i\/([A-Za-z0-9]+)/.exec(s);
+  const m = /\/i\/([A-Za-z0-9]+)/.exec(s) || /[?&]i=([A-Za-z0-9]+)/.exec(s);
   return (m ? m[1] : s).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
 }
 
@@ -241,5 +312,25 @@ export async function setSchool(school: string, graduated: boolean, gradYear: nu
     return error ? clean(error.message) : null;
   } catch (err) {
     return errMsg(err);
+  }
+}
+
+// ------------------------------------------------------------
+// Waitlist
+// ------------------------------------------------------------
+/**
+ * Someone who can't get in yet leaves their email (public.waitlist,
+ * 23_scenes_invites_nights.sql: insert-only, signed out is fine). "already"
+ * when the email is on the list.
+ */
+export async function joinWaitlist(email: string): Promise<{ status: "added" | "already" | "failed"; error: string | null }> {
+  try {
+    // No .select(): nobody can read the waitlist back.
+    const { error } = await supabase.from("waitlist").insert({ email: email.trim().toLowerCase() });
+    if (!error) return { status: "added", error: null };
+    if (error.code === "23505") return { status: "already", error: null };
+    return { status: "failed", error: error.message || "That didn't go through. Try again." };
+  } catch (err) {
+    return { status: "failed", error: errMsg(err) };
   }
 }

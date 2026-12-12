@@ -214,7 +214,22 @@ export const getCurrentTheme = cache(async (): Promise<WeeklyTheme | null> => {
   return { ...t, posts: Number(t.posts ?? 0) };
 });
 
-export type InvitePreview = { valid: boolean; for_email: boolean; from: string; post_id: string | null };
+export type InvitePreview = {
+  valid: boolean;
+  for_email: boolean;
+  from: string;
+  post_id: string | null;
+  /** 38_open_door.sql: a link for many people, and when it runs out. */
+  group?: boolean;
+  expires_at?: string;
+};
+
+/** ?i=CODE on a shared link, cleaned up. null when there isn't one. */
+export function inviteParam(raw: string | string[] | undefined): string | null {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  const c = (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+  return c.length >= 6 ? c : null;
+}
 
 /** What an invite link may say about itself (32_who_can_join.sql). null: no such code, or no update yet. */
 export const getInvitePreview = cache(async (token: string): Promise<InvitePreview | null> => {
@@ -230,7 +245,8 @@ export type SharedProject = {
   cover_url: string | null;
   status: "open" | "in_progress" | "finished";
   owner: { name: string | null; avatar_url: string | null };
-  slots: { label: string; count: number; filled: number }[];
+  /** id: 38_open_door.sql. */
+  slots: { id?: string; label: string; count: number; filled: number }[];
   team: { name: string | null; avatar_url: string | null }[];
 };
 

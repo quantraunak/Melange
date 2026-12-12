@@ -5,6 +5,8 @@ import { RemoteImg, SiteFooter, SiteHeader } from "../../components/SiteChrome";
 import { formatNightWhen, getSharedEvent, sharedEventSummary } from "../../lib/publicData";
 import { nightHasEnded } from "../../lib/webRsvp";
 import NightRsvp from "../../components/NightRsvp";
+import InviteBox from "../../components/InviteBox";
+import { inviteParam } from "../../lib/publicData";
 
 /**
  * A night's invite link (Invite friends in the app shares /n/<event_id>).
@@ -14,7 +16,10 @@ import NightRsvp from "../../components/NightRsvp";
  * Canceled nights come back null from get_shared_event, so they 404.
  */
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -57,8 +62,10 @@ function Face({ name, src }: { name: string | null; src: string | null }) {
   );
 }
 
-export default async function SharedNightPage({ params }: Props) {
+export default async function SharedNightPage({ params, searchParams }: Props) {
   const { id } = await params;
+  // The link's ?i=: the invite of whoever shared it (38_open_door.sql).
+  const token = inviteParam((await searchParams)?.i);
   const e = await getSharedEvent(id);
   if (!e) notFound();
 
@@ -164,6 +171,8 @@ export default async function SharedNightPage({ params }: Props) {
             </p>
           </section>
         ) : null}
+
+        <InviteBox token={token} className="mt-12" />
 
         <p className="mt-12 border-t border-rule pt-6 text-sm text-muted-ink">
           Melange is where creative people find their next collaboration. A friend sent you this one.

@@ -3,12 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { RemoteImg, SiteFooter, SiteHeader } from "../../components/SiteChrome";
-import { getSharedProject } from "../../lib/publicData";
-import { APP_STORE_URL, IOS_LIVE, WEB_APP_PATH } from "../../lib/site";
+import InviteBox from "../../components/InviteBox";
+import { getInvitePreview, getSharedProject, inviteParam } from "../../lib/publicData";
+import GetAppWithCode from "../../components/GetAppWithCode";
+import { APP_STORE_URL, IOS_LIVE, SITE, WEB_APP_PATH } from "../../lib/site";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getSharedProject((await params).id);
@@ -22,16 +27,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A shared project link. It shows the project, the team and the open spots,
- * and how to join Melange to ask for one. Opening it never adds anyone: the
- * poster still picks who joins.
+ * A shared project link. It shows the project, the team and the open spots.
+ * Tapping a spot is the next step: the app asks for it once they're in
+ * (?spot= rides along on the link it copies or opens). Opening it never adds
+ * anyone: the poster still picks who joins.
  */
-export default async function SharedProjectPage({ params }: Props) {
+export default async function SharedProjectPage({ params, searchParams }: Props) {
   const p = await getSharedProject((await params).id);
+  // The link's ?i=: the invite of whoever shared it (38_open_door.sql).
+  const token = inviteParam((await searchParams)?.i);
+  const invite = token ? await getInvitePreview(token) : null;
+  const invited = !!token && !!invite?.valid && !invite.for_email;
   if (!p) notFound();
   const total = p.slots.reduce((n, s) => n + s.count, 0);
   const filled = p.slots.reduce((n, s) => n + Math.min(s.count, s.filled), 0);
   const open = p.slots.filter((s) => s.filled < s.count);
+  // The spot they tapped (?spot=). Copied with the invite for the app to
+  // pick up at sign-up, or opened straight in the app if they have it.
+  const spotId = (await searchParams)?.spot;
+  const spot = open.find((s) => s.id && s.id === spotId) ?? null;
+  const spotLink = spot
+    ? `${SITE.url}/p/${p.id}?${new URLSearchParams({ ...(token ? { i: token } : {}), spot: spot.id as string })}`
+    : undefined;
+  const appLink = spot ? `melange://post/${p.id}?spot=${spot.id}` : undefined;
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-paper text-ink">
@@ -66,23 +84,64 @@ export default async function SharedProjectPage({ params }: Props) {
         </section>
 
         {p.status === "open" ? (
-          <section className="mt-10 border-t border-rule pt-8">
+          <section id="spot" className="mt-10 scroll-mt-6 border-t border-rule pt-8">
             <h2 className="font-display text-2xl font-semibold">Want a spot?</h2>
             <p className="mt-2 leading-relaxed text-muted-ink">
-              Open this project on Melange and ask to join a spot. The poster picks who joins. Students sign up with
-              their school email; anyone else needs an invite from someone on Melange.
+              {open.some((s) => s.id) ? "Tap the one you want. " : "Open this project on Melange and ask to join. "}
+              {p.owner.name ?? "The poster"} picks who joins.
+              {invited
+                ? ""
+                : " Students sign up with their school email; anyone else needs an invite from someone on Melange."}
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              {IOS_LIVE ? (
-                <a href={APP_STORE_URL} className="melange-btn-primary inline-flex items-center rounded-lg px-6 py-3 font-semibold text-white">
-                  Get the app
-                </a>
-              ) : null}
-              <Link href={WEB_APP_PATH} className="inline-flex items-center rounded-lg border border-rule px-6 py-3 font-semibold">
-                Open Melange on the web
-              </Link>
-            </div>
+            {open.some((s) => s.id) ? (
+              <ul className="mt-5 flex flex-col gap-2">
+                {open.map((s) =>
+                  s.id ? (
+                    <li key={s.id}>
+                      <Link
+                        href={`/p/${p.id}?${new URLSearchParams({ ...(token ? { i: token } : {}), spot: s.id })}#spot`}
+                        scroll={false}
+                        aria-current={spot?.id === s.id ? "true" : undefined}
+                        className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 font-semibold ${
+                          spot?.id === s.id ? "border-ink bg-ink text-paper" : "border-rule hover:border-ink"
+                        }`}
+                      >
+                        <span className="min-w-0 truncate">{s.label}</span>
+                        <span className="shrink-0 text-sm font-medium">
+                          {spot?.id === s.id ? "Your pick" : `${s.count - s.filled} open`}
+                        </span>
+                      </Link>
+                    </li>
+                  ) : null
+                )}
+              </ul>
+            ) : null}
+            {spot ? (
+              <p className="mt-5 leading-relaxed">
+                Get Melange and sign up: we&apos;ll ask {p.owner.name ?? "the poster"} for the {spot.label} spot for you.
+              </p>
+            ) : null}
+            {invited ? (
+              <InviteBox token={token} className="mt-6" copy={spotLink} appLink={appLink} />
+            ) : spot ? (
+              <div className="mt-6">
+                <GetAppWithCode code={null} copy={spotLink} appLink={appLink} />
+              </div>
+            ) : (
+              <div className="mt-6 flex flex-wrap gap-3">
+                {IOS_LIVE ? (
+                  <a href={APP_STORE_URL} className="melange-btn-primary inline-flex items-center rounded-lg px-6 py-3 font-semibold text-white">
+                    Get the app
+                  </a>
+                ) : null}
+                <Link href={WEB_APP_PATH} className="inline-flex items-center rounded-lg border border-rule px-6 py-3 font-semibold">
+                  Open Melange on the web
+                </Link>
+              </div>
+            )}
           </section>
+        ) : invited ? (
+          <InviteBox token={token} className="mt-10" />
         ) : null}
       </article>
       <SiteFooter />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Check, MessagesSquare, Search, Share as ShareIcon, Star, UserPlus, X } from "lucide-react-native";
@@ -20,7 +20,7 @@ import {
   inviteToProject,
   leaveProject,
   pickForProject,
-  projectUrl,
+  requestToJoin,
   removeFromProject,
   setProjectStory,
   reviewTeammate,
@@ -32,6 +32,8 @@ import {
   type Team,
   type TeamMember,
 } from "@/lib/teams";
+import { getPendingSpot, setPendingSpot } from "@/lib/join";
+import { shareProject } from "@/lib/share";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 
@@ -59,6 +61,7 @@ export function ProjectTeam({
 }) {
   const router = useRouter();
   const [team, setTeam] = useState<Team>({ slots: [], members: [] });
+  const [teamLoaded, setTeamLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -69,7 +72,10 @@ export function ProjectTeam({
   const [openedAt] = useState(() => Date.now());
 
   const load = useCallback(() => {
-    getTeam(post.id).then(setTeam);
+    getTeam(post.id).then((t) => {
+      setTeam(t);
+      setTeamLoaded(true);
+    });
   }, [post.id]);
   useEffect(load, [load]);
 
@@ -111,6 +117,21 @@ export function ProjectTeam({
     onChanged();
   };
 
+  // Someone else's open project: they can ask for a spot right here.
+  const canAsk = !!userId && !isOwner && !me && !finished && !filled && post.is_active;
+  const askable = canAsk ? team.slots.filter((s) => slotLeft(team, s.id) > 0) : [];
+
+  // A spot picked on the shared web page before they had an account
+  // (+native-intent, sign-up's paste): ask for it now, once.
+  useEffect(() => {
+    const pending = getPendingSpot();
+    if (!teamLoaded || !userId || !pending || pending.postId !== post.id) return;
+    setPendingSpot(null);
+    if (canAsk && team.slots.some((s) => s.id === pending.slotId)) act(() => requestToJoin(pending.slotId));
+    // act is recreated every render; running this once per load is the point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamLoaded, userId, post.id, canAsk]);
+
   const stale =
     isOwner && !finished && !filled && post.is_active &&
     openedAt - Date.parse(post.last_activity_at ?? post.created_at) > 30 * DAY;
@@ -118,10 +139,10 @@ export function ProjectTeam({
   // Someone else's project: the page already shows the poster, who they're
   // looking for and a Message button. Show the team only once there is one,
   // plus my own request or invite.
-  if (!isOwner && !joined.length && !me) return null;
+  if (!isOwner && !joined.length && !me && !askable.length) return null;
 
   const share = () =>
-    Share.share({ message: `${post.title} on Melange: ${projectUrl(post.id)}` }).catch(() => {});
+    shareProject(post);
 
 
   return (
@@ -173,7 +194,7 @@ export function ProjectTeam({
         );
       })}
 
-      {/* Open spots, for the poster. Others see "Looking for" up top and message them. */}
+      {/* Open spots, for the poster. Others get them below, to ask for. */}
       {isOwner && !finished && !filled
         ? team.slots
             .filter((s) => slotLeft(team, s.id) > 0)
@@ -186,13 +207,35 @@ export function ProjectTeam({
             ))
         : null}
 
+      {/* Someone else's project: tap a spot to ask for it. */}
+      {askable.map((s) => (
+        <Pressable
+          key={s.id}
+          onPress={() => act(() => requestToJoin(s.id))}
+          disabled={busy}
+          style={({ pressed }) => [styles.openSpot, styles.askSpot, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Ask for the ${slotLabel(s)} spot`}
+        >
+          <Text style={styles.openText}>
+            {slotLeft(team, s.id)} open · {slotLabel(s)}
+          </Text>
+          <Text style={styles.link}>Ask for this spot</Text>
+        </Pressable>
+      ))}
+
       {/* My own request, invite or pick */}
       {me && me.status !== "joined" ? (
         <View style={styles.card}>
           {me.status === "requested" ? (
             <>
-              <Text style={styles.cardTitle}>You asked to join</Text>
-              <Text style={styles.muted}>{ownerName.split(" ")[0]} picks who joins. You&apos;ll get a notification.</Text>
+              <PersonRow
+                name="You"
+                avatar={me.avatar_url}
+                sub={`Asked for ${slotLabel(team.slots.find((s) => s.id === me.slot_id) ?? { category: "other", other_label: "a spot" })}`}
+                onPress={() => {}}
+              />
+              <Text style={styles.muted}>Sent to {ownerName.split(" ")[0]}, who picks who joins. You&apos;ll get a notification.</Text>
               <Pressable onPress={() => act(() => declineSpot(post.id))} hitSlop={8}>
                 <Text style={styles.link}>Take back my request</Text>
               </Pressable>
@@ -675,6 +718,7 @@ const styles = StyleSheet.create({
     borderColor: colors.lineStrong,
   },
   openText: { ...typography.bodyStrong, color: colors.text },
+  askSpot: { borderStyle: "solid", borderColor: colors.text },
   smallBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.sm, backgroundColor: colors.text },
   smallBtnText: { ...typography.caption, fontFamily: fonts.semibold, color: colors.white },
   outline: {

@@ -28,6 +28,7 @@ import { getReviewsOf, getTeam, inviteToProject, slotLabel, slotLeft, type Proje
 import { ProfileCode } from "@/components/ProfileCode";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { shareProfile } from "@/lib/share";
+import { GroupInviteCard } from "@/components/GroupInviteCard";
 import { getProjectsWorkedOn, type WorkedOn } from "@/lib/projects";
 
 import { Avatar } from "@/components/Avatar";
@@ -399,6 +400,12 @@ export function ProfileScreen({
         {profile.handle ? <ProfileCode handle={profile.handle} visible={showCode} onClose={() => setShowCode(false)} /> : null}
 
         <ProfileAbout profile={profile} />
+
+        {isMe && me ? (
+          <View style={styles.block}>
+            <GroupInviteCard userId={me} />
+          </View>
+        ) : null}
 
         {/* Empty: only you see it, so you know where your work goes. */}
         {work.length || isMe ? (
