@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { GetTheAppCta, RemoteImg, SiteFooter, SiteHeader } from "../../components/SiteChrome";
-import { getSharedStory } from "../../lib/publicData";
+import InviteBox from "../../components/InviteBox";
+import { getSharedStory, inviteParam } from "../../lib/publicData";
 
 /** A shared shoot (collab_stories), readable signed out when it's public. */
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+};
 
 /** happened_on is a DATE ("2026-10-04"); format it without a timezone shift. */
 function formatDate(d: string | null): string | null {
@@ -50,8 +54,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function SharedShootPage({ params }: Props) {
+export default async function SharedShootPage({ params, searchParams }: Props) {
   const { id } = await params;
+  // The link's ?i=: the invite of whoever shared it (38_open_door.sql).
+  const token = inviteParam((await searchParams)?.i);
   const s = await getSharedStory(id);
   if (!s) notFound();
 
@@ -155,6 +161,7 @@ export default async function SharedShootPage({ params }: Props) {
           </section>
         ) : null}
 
+        <InviteBox token={token} className="mt-16" />
         <GetTheAppCta heading="Made by a crew on Melange" />
       </article>
 

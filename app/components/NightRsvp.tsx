@@ -73,7 +73,7 @@ export default function NightRsvp({ eventId, ended }: { eventId: string; ended: 
           <>
             <p className="mt-2 leading-relaxed text-muted-ink">
               Get Melange to see who&apos;s going, join the event chat, and get the photos after. Sign up
-              with the same email and this event is already on your list.
+              with the same email: saying yes here gets you in, and this event is already on your list.
             </p>
             {IOS_LIVE ? (
               <a href={APP_STORE_URL} className={`${primary} mt-4`}>

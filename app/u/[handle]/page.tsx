@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { FoundingMark, GetTheAppCta, RemoteImg, SiteFooter, SiteHeader } from "../../components/SiteChrome";
-import { getPublicProfile } from "../../lib/publicData";
+import InviteBox from "../../components/InviteBox";
+import { getPublicProfile, inviteParam } from "../../lib/publicData";
 import { sceneLabel } from "../../lib/scenes";
 
 /**
@@ -11,7 +12,10 @@ import { sceneLabel } from "../../lib/scenes";
  * (/@:handle → /u/:handle); the link that goes in an Instagram bio.
  */
 
-type Props = { params: Promise<{ handle: string }> };
+type Props = {
+  params: Promise<{ handle: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle } = await params;
@@ -43,8 +47,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PublicProfilePage({ params }: Props) {
+export default async function PublicProfilePage({ params, searchParams }: Props) {
   const { handle } = await params;
+  // The link's ?i=: the invite of whoever shared it (38_open_door.sql).
+  const token = inviteParam((await searchParams)?.i);
   const p = await getPublicProfile(handle);
   if (!p) notFound();
 
@@ -133,7 +139,7 @@ export default async function PublicProfilePage({ params }: Props) {
               {p.shoots.map((s) => (
                 <Link
                   key={s.id}
-                  href={`/s/${s.id}`}
+                  href={token ? `/s/${s.id}?i=${token}` : `/s/${s.id}`}
                   className="group block min-w-0"
                 >
                   <div className="aspect-[4/5] overflow-hidden rounded-sm bg-stone-200">
@@ -157,6 +163,7 @@ export default async function PublicProfilePage({ params }: Props) {
         </section>
 
         {/* CTA */}
+        <InviteBox token={token} className="mt-16" />
         <GetTheAppCta heading={`Find ${name} on Melange`} />
       </div>
 

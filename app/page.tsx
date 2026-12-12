@@ -132,7 +132,8 @@ export default async function MarketingHome() {
             </div>
 
             <p className="mt-6 text-sm text-muted-ink">
-              Free on iPhone. No ads. For California artists.
+              Free on iPhone. No ads. For California artists: sign up with your school email, or
+              with an invite from anyone already on Melange.
             </p>
           </div>
 
