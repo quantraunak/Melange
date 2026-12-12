@@ -25,15 +25,25 @@ bash scripts/apply-schema.sh supabase/schema/33_project_teams.sql
 bash scripts/apply-schema.sh supabase/schema/34_archive_posts.sql
 bash scripts/apply-schema.sh supabase/schema/35_story_and_school.sql
 bash scripts/apply-schema.sh supabase/schema/36_group_invite_links.sql
-bash scripts/apply-schema.sh supabase/schema/37_simpler_profile.sql
+bash scripts/apply-schema.sh supabase/schema/38_open_door.sql
 ```
 
 36 is new: group invite links (one link, up to N sign-ups) made on the admin
 page's Invites tab. The admin page's "Make group link" fails until it's run.
 
-37 is new: "Skills I want to build" is optional, so the shorter profile setup
-can finish without it. Until it's run, the new app adds that one screen back
-at the end.
+37 (skills to build optional) is folded into 38: run 38 instead, and don't
+run 37 after 38, or the second profile photo is required again.
+
+38 is new (open the door): shared links carry the sharer's invite, members
+can make group links, an email that said yes to an event on the web can sign
+up, one profile photo is enough, and team posts can be kept off Discover
+(collab_posts.internal). Run it before the new build ships: the new app's
+group link card stays hidden and share links go out without an invite until
+it's run. The App Store app keeps working either way.
+
+Before the new build, check that `/.well-known/apple-app-site-association` on the live
+site returns JSON (it ships with the website on merge). The new build needs
+it for links to open the app.
 
 Every file can be run again safely. They keep the App Store app that's out
 now working.

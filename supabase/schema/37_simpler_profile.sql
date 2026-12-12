@@ -10,6 +10,9 @@
 -- asks for skills, it shows that one screen at the end.
 --
 -- Safe to run more than once.
+--
+-- Superseded by 38_open_door.sql, which makes the same change and also
+-- drops the second photo. Don't run this after 38.
 
 CREATE OR REPLACE FUNCTION public.profile_missing(p public.profiles)
 RETURNS TEXT[]
