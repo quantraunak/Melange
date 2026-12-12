@@ -223,6 +223,28 @@ export function getPendingInvite(): string | null {
   return pendingInvite;
 }
 
+/**
+ * The spot someone tapped on a shared project page (?spot=), kept until they
+ * have an account: the project page asks for it then, so they don't have to
+ * find it again.
+ */
+let pendingSpot: { postId: string; slotId: string } | null = null;
+export function setPendingSpot(spot: { postId: string; slotId: string } | null) {
+  pendingSpot = spot;
+}
+export function getPendingSpot(): { postId: string; slotId: string } | null {
+  return pendingSpot;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A project link with a spot on it (.../p/<id>?spot=<id>, or melange://post/<id>?spot=<id>). */
+export function spotFromLink(raw: string): { postId: string; slotId: string } | null {
+  const post = /\/(?:p|post)\/([0-9a-f-]{36})/i.exec(raw)?.[1];
+  const slot = /[?&]spot=([0-9a-f-]{36})/i.exec(raw)?.[1];
+  return post && slot && UUID_RE.test(post) && UUID_RE.test(slot) ? { postId: post, slotId: slot } : null;
+}
+
 /** A pasted link or code, reduced to the code. */
 export function inviteCodeFrom(raw: string): string {
   const s = raw.trim();

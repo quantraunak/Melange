@@ -1,4 +1,4 @@
-import { setPendingInvite } from "@/lib/join";
+import { setPendingInvite, setPendingSpot, spotFromLink } from "@/lib/join";
 
 /**
  * Links into the app (38_open_door.sql). With universal links on, a tap on
@@ -10,11 +10,15 @@ import { setPendingInvite } from "@/lib/join";
  *   /u/NAME  -> the profile       /s/ID -> the story
  *
  * A shared link's ?i=CODE (the sharer's invite) is kept for sign-up, so
- * someone without an account who opens it can get in. Anything else goes
- * through untouched (melange://event/ID and the like).
+ * someone without an account who opens it can get in, and so is a spot
+ * they picked on the project page (?spot=ID): the project page asks for it
+ * once they're signed in. Anything else goes through untouched
+ * (melange://event/ID and the like).
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   try {
+    const spot = spotFromLink(path);
+    if (spot) setPendingSpot(spot);
     // https://host/p/ID?i=X -> /p/ID?i=X. Custom-scheme links (melange://...)
     // already name a screen.
     const rest = /^https?:\/\//i.test(path) ? path.replace(/^https?:\/\/[^/?#]*/i, "") : path;

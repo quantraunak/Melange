@@ -27,6 +27,10 @@
 --    the Melange team for the team (like "Marketing Help"). The new app
 --    leaves those out of Discover.
 --
+-- 6. A SPOT FROM THE SHARED PAGE. get_shared_project also gives each spot's
+--    id, so the web page can send someone into the app (or through sign-up)
+--    with the spot they tapped, and the app asks for it once they're in.
+--
 -- Same function names, arguments and return types as before, so the App
 -- Store app keeps working: its sign-up still asks join_check and sends the
 -- invite code, and both now accept more people.
@@ -297,3 +301,42 @@ COMMENT ON COLUMN public.collab_posts.internal IS
 -- The one there is today. Only ever turns the flag on.
 UPDATE public.collab_posts SET internal = true
 WHERE NOT internal AND btrim(lower(title)) = 'marketing help';
+
+-- ------------------------------------------------------------
+-- 6. Spot ids on the shared project page (was 33_project_teams.sql)
+-- ------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_shared_project(p_post UUID)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object(
+    'id', p.id,
+    'title', p.title,
+    'description', p.description,
+    'cover_url', p.media_urls[1],
+    'status', CASE WHEN p.finished_at IS NOT NULL THEN 'finished' WHEN p.filled_at IS NOT NULL THEN 'in_progress' ELSE 'open' END,
+    'owner', jsonb_build_object('name', split_part(o.name, ' ', 1), 'avatar_url', o.avatar_url),
+    'slots', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', s.id,
+        'label', public.slot_label(s.id),
+        'count', s.count,
+        'filled', (SELECT count(*) FROM public.project_members m WHERE m.slot_id = s.id AND m.status = 'joined')
+      ) ORDER BY s.position)
+      FROM public.project_slots s WHERE s.post_id = p.id
+    ), '[]'::jsonb),
+    'team', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('name', split_part(pr.name, ' ', 1), 'avatar_url', pr.avatar_url))
+      FROM public.project_members m JOIN public.profiles pr ON pr.user_id = m.user_id
+      WHERE m.post_id = p.id AND m.status = 'joined' AND m.credit_visible
+    ), '[]'::jsonb)
+  )
+  FROM public.collab_posts p
+  LEFT JOIN public.profiles o ON o.user_id = p.owner_id
+  WHERE p.id = p_post AND o.suspended_at IS NULL;
+$$;
+REVOKE ALL ON FUNCTION public.get_shared_project(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_shared_project(UUID) TO anon, authenticated;

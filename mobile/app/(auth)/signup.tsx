@@ -15,7 +15,15 @@ import { trackEvent } from "@/lib/analytics";
 import { clearFreshSignup, markFreshSignup } from "@/lib/onboarding";
 import { supabase } from "@/lib/supabase";
 import { CODE_OF_CONDUCT } from "@/lib/conduct";
-import { getPendingInvite, inviteCodeFrom, joinCheck, joinWaitlist, type JoinCheck } from "@/lib/join";
+import {
+  getPendingInvite,
+  inviteCodeFrom,
+  joinCheck,
+  joinWaitlist,
+  setPendingSpot,
+  spotFromLink,
+  type JoinCheck,
+} from "@/lib/join";
 import { SITE_URL } from "@/lib/share";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -44,8 +52,8 @@ export default function Signup() {
   const [how, setHow] = useState<Extract<JoinCheck, { ok: true }> | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [waitlist, setWaitlist] = useState<"idle" | "sending" | "added" | "already">("idle");
-  const [adult, setAdult] = useState(false);
-  const [conduct, setConduct] = useState(false);
+  /** 18+ and the code of conduct, in one box: both are needed either way. */
+  const [agreed, setAgreed] = useState(false);
   const [showConduct, setShowConduct] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,6 +70,9 @@ export default function Signup() {
     try {
       const text = await Clipboard.getStringAsync();
       const code = text ? inviteCodeFrom(text) : "";
+      // The project page copies the whole link when a spot was picked.
+      const spot = text ? spotFromLink(text) : null;
+      if (spot) setPendingSpot(spot);
       if (code.length >= 6) {
         setInvite(code);
         setError(null);
@@ -112,8 +123,7 @@ export default function Signup() {
     if (!name.trim()) return setError("Add your name.");
     if (password.length < 6) return setError("Your password needs at least 6 characters.");
     if (password !== confirm) return setError("The passwords don't match.");
-    if (!adult) return setError("Check the box to confirm you're 18 or older.");
-    if (!conduct) return setError("Check the box to agree to the code of conduct.");
+    if (!agreed) return setError("Check the box to confirm you're 18 or older and agree to the code of conduct.");
 
     setLoading(true);
     try {
@@ -318,19 +328,12 @@ export default function Signup() {
               </Field>
             </View>
 
-            <Pressable style={styles.termsRow} onPress={() => setAdult((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: adult }}>
-              <View style={[styles.checkbox, adult && styles.checkboxOn]}>
-                {adult ? <Check size={12} color={colors.white} /> : null}
-              </View>
-              <Text style={styles.termsText}>I&apos;m 18 or older</Text>
-            </Pressable>
-
-            <Pressable style={styles.termsRow} onPress={() => setConduct((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: conduct }}>
-              <View style={[styles.checkbox, conduct && styles.checkboxOn]}>
-                {conduct ? <Check size={12} color={colors.white} /> : null}
+            <Pressable style={styles.termsRow} onPress={() => setAgreed((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }}>
+              <View style={[styles.checkbox, agreed && styles.checkboxOn]}>
+                {agreed ? <Check size={12} color={colors.white} /> : null}
               </View>
               <Text style={styles.termsText}>
-                I agree to the{" "}
+                I&apos;m 18 or older and agree to the{" "}
                 <Text style={styles.termsLink} onPress={() => setShowConduct((v) => !v)}>
                   code of conduct
                 </Text>

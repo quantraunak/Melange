@@ -245,7 +245,8 @@ export type SharedProject = {
   cover_url: string | null;
   status: "open" | "in_progress" | "finished";
   owner: { name: string | null; avatar_url: string | null };
-  slots: { label: string; count: number; filled: number }[];
+  /** id: 38_open_door.sql. */
+  slots: { id?: string; label: string; count: number; filled: number }[];
   team: { name: string | null; avatar_url: string | null }[];
 };
 

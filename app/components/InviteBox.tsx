@@ -7,7 +7,18 @@ import GetAppWithCode from "./GetAppWithCode";
  * Nothing when the code doesn't work (used up, expired): the page then reads
  * as it does for anyone.
  */
-export default async function InviteBox({ token, className = "" }: { token: string | null; className?: string }) {
+export default async function InviteBox({
+  token,
+  className = "",
+  copy,
+  appLink,
+}: {
+  token: string | null;
+  className?: string;
+  /** What "Get the app" copies, when it's more than the code (a spot link). */
+  copy?: string;
+  appLink?: string;
+}) {
   const invite = token ? await getInvitePreview(token) : null;
   if (!token || !invite?.valid || invite.for_email) return null;
   return (
@@ -21,7 +32,7 @@ export default async function InviteBox({ token, className = "" }: { token: stri
         with.
       </p>
       <div className="mt-5">
-        <GetAppWithCode code={token} />
+        <GetAppWithCode code={token} copy={copy} appLink={appLink} />
       </div>
     </section>
   );
