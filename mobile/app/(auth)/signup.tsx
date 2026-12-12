@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import * as Clipboard from "expo-clipboard";
 import { ArrowLeft, Check } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -14,34 +15,35 @@ import { trackEvent } from "@/lib/analytics";
 import { clearFreshSignup, markFreshSignup } from "@/lib/onboarding";
 import { supabase } from "@/lib/supabase";
 import { CODE_OF_CONDUCT } from "@/lib/conduct";
-import {
-  handleAvailable,
-  HANDLE_RE,
-  inviteCodeFrom,
-  joinCheck,
-  suggestHandle,
-  tidyHandle,
-} from "@/lib/join";
+import { getPendingInvite, inviteCodeFrom, joinCheck, joinWaitlist, type JoinCheck } from "@/lib/join";
 import { SITE_URL } from "@/lib/share";
 
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+type Step = "email" | "refused" | "details";
+
 /**
- * Sign-up: the account only. Who can join is decided by the email (a
- * California school email) or an invite (32_who_can_join.sql). The profile
- * comes right after, on onboarding/profile, and the app stays closed until
- * it's done.
+ * Sign-up: the account only. Email first: who can join is decided by the
+ * email (a California school email, or one that said yes to an event) or an
+ * invite (32_who_can_join.sql, 38_open_door.sql), and it's asked before
+ * anything else, so nobody fills in a form to be told no. Someone who can't
+ * get in yet can paste a code or join the waitlist. The profile comes right
+ * after, on onboarding/profile, and the app stays closed until it's done.
  */
 export default function Signup() {
   const router = useRouter();
   const params = useLocalSearchParams<{ invite?: string }>();
+  const [step, setStep] = useState<Step>("email");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [handle, setHandle] = useState("");
-  /** True once they've typed in the username box: stop replacing it. */
-  const [handleTouched, setHandleTouched] = useState(false);
-  const [gradYear, setGradYear] = useState("");
-  const [invite, setInvite] = useState(params.invite ? inviteCodeFrom(String(params.invite)) : "");
+  const [invite, setInvite] = useState(
+    params.invite ? inviteCodeFrom(String(params.invite)) : getPendingInvite() ?? ""
+  );
+  const [how, setHow] = useState<Extract<JoinCheck, { ok: true }> | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [waitlist, setWaitlist] = useState<"idle" | "sending" | "added" | "already">("idle");
   const [adult, setAdult] = useState(false);
   const [conduct, setConduct] = useState(false);
   const [showConduct, setShowConduct] = useState(false);
@@ -53,34 +55,74 @@ export default function Signup() {
     if (params.invite) setInvite(inviteCodeFrom(String(params.invite)));
   }, [params.invite]);
 
-  const fillHandle = async () => {
-    if (handleTouched || !name.trim()) return;
-    setHandle(await suggestHandle(name.trim()));
+  const cleanEmail = email.trim().toLowerCase();
+
+  /** Only on a tap: reading the clipboard makes iOS ask. */
+  const pasteCode = async () => {
+    try {
+      const text = await Clipboard.getStringAsync();
+      const code = text ? inviteCodeFrom(text) : "";
+      if (code.length >= 6) {
+        setInvite(code);
+        setError(null);
+      } else setError("There's no invite code on your clipboard. Copy it from the invite page first.");
+    } catch {
+      setError("Couldn't read your clipboard. Type the code instead.");
+    }
+  };
+
+  /** Step 1: can this email (or code) get in? Asked before the rest of the form. */
+  const checkEmail = async () => {
+    if (loading) return;
+    setError(null);
+    if (!EMAIL_RE.test(cleanEmail)) return setError("Add your email.");
+    setLoading(true);
+    try {
+      const check = await joinCheck(cleanEmail, invite || null);
+      if (check.ok) {
+        setHow(check);
+        setRefusal(null);
+        setStep("details");
+      } else {
+        setRefusal(check.message);
+        setWaitlist("idle");
+        setStep("refused");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addToWaitlist = async () => {
+    if (waitlist === "sending") return;
+    setError(null);
+    setWaitlist("sending");
+    const res = await joinWaitlist(cleanEmail);
+    if (res.status === "failed") {
+      setWaitlist("idle");
+      setError(res.error);
+      return;
+    }
+    setWaitlist(res.status);
   };
 
   const submit = async () => {
+    if (loading) return;
     setError(null);
-    const cleanEmail = email.trim().toLowerCase();
-    const h = tidyHandle(handle);
     if (!name.trim()) return setError("Add your name.");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) return setError("Add your email.");
     if (password.length < 6) return setError("Your password needs at least 6 characters.");
     if (password !== confirm) return setError("The passwords don't match.");
-    if (!HANDLE_RE.test(h)) return setError("Pick a username: 3 to 20 letters, numbers, periods or underscores.");
-    if (gradYear && !/^\d{4}$/.test(gradYear)) return setError("Graduation year looks like 2027.");
     if (!adult) return setError("Check the box to confirm you're 18 or older.");
     if (!conduct) return setError("Check the box to agree to the code of conduct.");
 
     setLoading(true);
     try {
+      // Again, in case the invite filled up since step 1.
       const check = await joinCheck(cleanEmail, invite || null);
       if (!check.ok) {
-        setError(check.message);
-        return;
-      }
-      const free = await handleAvailable(h);
-      if (free === false) {
-        setError(`@${h} is taken. Try another username.`);
+        setRefusal(check.message);
+        setWaitlist("idle");
+        setStep("refused");
         return;
       }
 
@@ -90,13 +132,12 @@ export default function Signup() {
       const { data, error: err } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        // The database makes the profile from these (32_who_can_join.sql).
+        // The database makes the profile from these (32_who_can_join.sql),
+        // and suggests a username from the name; it's set on the next screen.
         options: {
           data: {
             name: name.trim(),
-            handle: h,
             invite: invite || null,
-            grad_year: gradYear || null,
             adult: "true",
             conduct: "true",
           },
@@ -124,7 +165,7 @@ export default function Signup() {
         // normally catches it first.
         setError(
           /database error/i.test(err.message)
-            ? "Melange is for California artists. Sign up with your school email, or ask someone on Melange to invite you."
+            ? "That email can't sign up right now. Go back and check your invite code."
             : err.message
         );
         return;
@@ -144,6 +185,34 @@ export default function Signup() {
     }
   };
 
+  const back = () => {
+    setError(null);
+    if (step === "email") router.back();
+    else setStep("email");
+  };
+
+  const inviteField = (
+    <Field label="Invite link or code (optional)">
+      <Input
+        value={invite}
+        onChangeText={(t) => setInvite(inviteCodeFrom(t))}
+        placeholder="Paste it here"
+        autoCapitalize="characters"
+        autoCorrect={false}
+      />
+      <Pressable onPress={pasteCode} hitSlop={8} style={styles.pasteBtn} accessibilityRole="button">
+        <Text style={styles.termsLink}>Paste code from clipboard</Text>
+      </Pressable>
+    </Field>
+  );
+
+  const youreIn =
+    how?.how === "invite"
+      ? "You're invited. Make your account."
+      : how?.school
+        ? `You're in with your ${how.school} email. Make your account.`
+        : "You're in with your school email. Make your account.";
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <ScrollView
@@ -152,127 +221,146 @@ export default function Signup() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topBar}>
-          <Pressable hitSlop={16} onPress={() => router.back()} accessibilityLabel="Back">
+          <Pressable hitSlop={16} onPress={back} accessibilityLabel="Back">
             <ArrowLeft size={22} color={colors.text} />
           </Pressable>
         </View>
 
         <View style={styles.header}>
           <Logo size={40} />
-          <Text style={styles.title}>Join Melange ✨</Text>
+          <Text style={styles.title}>
+            {step === "refused" ? "Not yet" : step === "details" ? "Almost there" : "Join Melange ✨"}
+          </Text>
           <Text style={styles.subtitle}>
-            {params.invite
-              ? "You're invited. Sign up with any email."
-              : "For California artists. Students, use your school email. Invited by a friend? Use the email they invited, or paste their link below."}
+            {step === "refused"
+              ? refusal
+              : step === "details"
+                ? youreIn
+                : invite
+                  ? "You're invited. Sign up with any email."
+                  : "Students: use your school email. Got an invite from someone on Melange? Add the code below."}
           </Text>
         </View>
 
-        <View style={styles.card}>
-          <Field label="Your name">
-            <Input value={name} onChangeText={setName} onBlur={fillHandle} placeholder="First and last name" autoComplete="name" />
-          </Field>
-
-          <Field label="Email">
-            <Input
-              value={email}
-              onChangeText={setEmail}
-              placeholder={params.invite ? "you@email.com" : "you@school.edu"}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-            />
-          </Field>
-
-          <View style={styles.row}>
-            <Field label="Password" style={{ flex: 1 }}>
-              <Input value={password} onChangeText={setPassword} placeholder="6+ characters" secureTextEntry />
+        {step === "email" ? (
+          <View style={styles.card}>
+            <Field label="Email">
+              <Input
+                value={email}
+                onChangeText={setEmail}
+                placeholder={invite ? "you@email.com" : "you@school.edu"}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+              />
             </Field>
-            <Field label="Confirm" style={{ flex: 1 }}>
-              <Input value={confirm} onChangeText={setConfirm} placeholder="Again" secureTextEntry />
-            </Field>
+            {inviteField}
+            <ErrorBanner message={error} />
+            <Button title="Continue" variant="primary" size="lg" loading={loading} onPress={checkEmail} />
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Have an account? </Text>
+              <Link href="/(auth)/login" style={styles.footerLink}>
+                Sign in
+              </Link>
+            </View>
           </View>
+        ) : null}
 
-          <Field label="Username" hint="You can change it later, once a month.">
-            <Input
-              value={handle ? `@${handle}` : ""}
-              onChangeText={(t) => {
-                setHandleTouched(true);
-                setHandle(tidyHandle(t));
-              }}
-              placeholder="@jolea.h"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </Field>
-
-          <Field label="Graduation year (optional)">
-            <Input
-              value={gradYear}
-              onChangeText={(t) => setGradYear(t.replace(/\D/g, "").slice(0, 4))}
-              placeholder="2027"
-              keyboardType="number-pad"
-            />
-          </Field>
-
-          <Field label="Invite link or code (optional)">
-            <Input
-              value={invite}
-              onChangeText={(t) => setInvite(inviteCodeFrom(t))}
-              placeholder="Paste it here"
-              autoCapitalize="characters"
-              autoCorrect={false}
-            />
-          </Field>
-
-          <Pressable style={styles.termsRow} onPress={() => setAdult((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: adult }}>
-            <View style={[styles.checkbox, adult && styles.checkboxOn]}>
-              {adult ? <Check size={12} color={colors.white} /> : null}
-            </View>
-            <Text style={styles.termsText}>I&apos;m 18 or older</Text>
-          </Pressable>
-
-          <Pressable style={styles.termsRow} onPress={() => setConduct((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: conduct }}>
-            <View style={[styles.checkbox, conduct && styles.checkboxOn]}>
-              {conduct ? <Check size={12} color={colors.white} /> : null}
-            </View>
+        {step === "refused" ? (
+          <View style={styles.card}>
+            <Text style={styles.section}>Have an invite code?</Text>
             <Text style={styles.termsText}>
-              I agree to the{" "}
-              <Text style={styles.termsLink} onPress={() => setShowConduct((v) => !v)}>
-                code of conduct
-              </Text>
-              , the{" "}
-              <Text style={styles.termsLink} onPress={() => Linking.openURL(`${SITE_URL}/terms`)}>
-                Terms
-              </Text>{" "}
-              and the{" "}
-              <Text style={styles.termsLink} onPress={() => Linking.openURL(`${SITE_URL}/privacy`)}>
-                Privacy Policy
-              </Text>
-              .
+              Anyone on Melange can send you one. It&apos;s on the end of their link, like melange-psi.vercel.app/i/CODE.
             </Text>
-          </Pressable>
+            {inviteField}
+            <Button title="Try with this code" variant="primary" size="lg" loading={loading} onPress={checkEmail} />
 
-          {showConduct ? (
-            <View style={styles.conduct}>
-              {CODE_OF_CONDUCT.map((line) => (
-                <Text key={line} style={styles.conductLine}>
-                  • {line}
+            <Text style={[styles.section, { marginTop: 16 }]}>No code?</Text>
+            {waitlist === "added" || waitlist === "already" ? (
+              <Text style={styles.termsText}>
+                {waitlist === "added" ? "You're on the waitlist." : "You're already on the waitlist."} We&apos;ll
+                email {cleanEmail} when you can get in.
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.termsText}>
+                  Join the waitlist and we&apos;ll email {cleanEmail} when you can get in.
                 </Text>
-              ))}
-            </View>
-          ) : null}
-
-          <ErrorBanner message={error} />
-
-          <Button title="Create account" variant="primary" size="lg" loading={loading} onPress={submit} />
-
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Have an account? </Text>
-            <Link href="/(auth)/login" style={styles.footerLink}>
-              Sign in
-            </Link>
+                <Button
+                  title="Join the waitlist"
+                  variant="secondary"
+                  size="lg"
+                  loading={waitlist === "sending"}
+                  onPress={addToWaitlist}
+                />
+              </>
+            )}
+            <ErrorBanner message={error} />
+            <Pressable onPress={back} hitSlop={8} style={styles.footer} accessibilityRole="button">
+              <Text style={styles.footerLink}>Use a different email</Text>
+            </Pressable>
           </View>
-        </View>
+        ) : null}
+
+        {step === "details" ? (
+          <View style={styles.card}>
+            <Text style={styles.termsText}>{cleanEmail}</Text>
+            <Field label="Your name">
+              <Input value={name} onChangeText={setName} placeholder="First and last name" autoComplete="name" />
+            </Field>
+
+            <View style={styles.row}>
+              <Field label="Password" style={{ flex: 1 }}>
+                <Input value={password} onChangeText={setPassword} placeholder="6+ characters" secureTextEntry />
+              </Field>
+              <Field label="Confirm" style={{ flex: 1 }}>
+                <Input value={confirm} onChangeText={setConfirm} placeholder="Again" secureTextEntry />
+              </Field>
+            </View>
+
+            <Pressable style={styles.termsRow} onPress={() => setAdult((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: adult }}>
+              <View style={[styles.checkbox, adult && styles.checkboxOn]}>
+                {adult ? <Check size={12} color={colors.white} /> : null}
+              </View>
+              <Text style={styles.termsText}>I&apos;m 18 or older</Text>
+            </Pressable>
+
+            <Pressable style={styles.termsRow} onPress={() => setConduct((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: conduct }}>
+              <View style={[styles.checkbox, conduct && styles.checkboxOn]}>
+                {conduct ? <Check size={12} color={colors.white} /> : null}
+              </View>
+              <Text style={styles.termsText}>
+                I agree to the{" "}
+                <Text style={styles.termsLink} onPress={() => setShowConduct((v) => !v)}>
+                  code of conduct
+                </Text>
+                , the{" "}
+                <Text style={styles.termsLink} onPress={() => Linking.openURL(`${SITE_URL}/terms`)}>
+                  Terms
+                </Text>{" "}
+                and the{" "}
+                <Text style={styles.termsLink} onPress={() => Linking.openURL(`${SITE_URL}/privacy`)}>
+                  Privacy Policy
+                </Text>
+                .
+              </Text>
+            </Pressable>
+
+            {showConduct ? (
+              <View style={styles.conduct}>
+                {CODE_OF_CONDUCT.map((line) => (
+                  <Text key={line} style={styles.conductLine}>
+                    • {line}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+
+            <ErrorBanner message={error} />
+
+            <Button title="Create account" variant="primary" size="lg" loading={loading} onPress={submit} />
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -307,4 +395,6 @@ const styles = StyleSheet.create({
   termsLink: { color: colors.brandText, fontFamily: fonts.semibold },
   conduct: { gap: 6, padding: 12, borderRadius: radii.md, backgroundColor: colors.surfaceSunken },
   conductLine: { ...typography.caption, color: colors.text },
+  section: { ...typography.bodyStrong, color: colors.text },
+  pasteBtn: { alignSelf: "flex-start", marginTop: 6 },
 });

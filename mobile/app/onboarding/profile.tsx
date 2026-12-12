@@ -117,6 +117,9 @@ export default function ProfileSetupScreen() {
   // Verified by a school email: they can't skip the school.
   const hasSchool = profile?.badge === "student" || profile?.badge === "alum";
   const [needGrows, setNeedGrows] = useState(false);
+  const [needPhoto, setNeedPhoto] = useState(false);
+  /** Your name was asked at sign-up; only ask again if it's missing. */
+  const askName = !profile?.name?.trim();
   const steps: Step[] = useMemo(
     () => [
       ...(profile && !(profile.adult_at && profile.conduct_at) ? (["rules"] as Step[]) : []),
@@ -172,7 +175,9 @@ export default function ProfileSetupScreen() {
         return agreeToRules();
       case "photos":
         if (!avatar) return "Add a profile photo.";
-        if (photos.length < 1) return "Add one more photo: you, or something you made.";
+        // A database without 38_open_door.sql still asks for a second photo;
+        // Finish says so and comes back here.
+        if (needPhoto && photos.length < 1) return "Add one more photo: you, or something you made.";
         return null; // both save as they're picked
       case "about": {
         if (!name.trim()) return "Add your name.";
@@ -247,6 +252,12 @@ export default function ProfileSetupScreen() {
         setError(cErr);
         return;
       }
+      if (missing.includes("one more photo") && photos.length < 1) {
+        setNeedPhoto(true);
+        setStep("photos");
+        setError("Add one more photo: you, or something you made.");
+        return;
+      }
       if (missing.length === 1 && /skills you want to build/.test(missing[0]) && step !== "grows") {
         setNeedGrows(true);
         setStep("grows");
@@ -256,7 +267,7 @@ export default function ProfileSetupScreen() {
         setError(`Still missing: ${missing.join(", ")}.`);
         return;
       }
-      // The root layout sees this and opens the Ideas page.
+      // The root layout sees this and opens Discover.
       markComplete();
     } finally {
       setBusy(false);
@@ -314,15 +325,19 @@ export default function ProfileSetupScreen() {
 
         {step === "photos" ? (
           <>
-            <Text style={styles.title}>Add your profile photos ✨</Text>
-            <Text style={styles.body}>A photo of you, and one more: you again, or something you made.</Text>
+            <Text style={styles.title}>Add your profile photo ✨</Text>
+            <Text style={styles.body}>
+              {needPhoto
+                ? "A photo of you, and one more: you again, or something you made."
+                : "A photo of you. More photos are optional: you again, or something you made."}
+            </Text>
             <Pressable onPress={pickAvatar} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel="Add your profile photo">
               <Avatar creator={{ name: name || "You", avatar_url: avatar }} size="xl" />
               <View style={styles.cameraBadge}>
                 {busy ? <ActivityIndicator color={colors.white} size="small" /> : <Camera size={14} color={colors.white} />}
               </View>
             </Pressable>
-            <Text style={styles.label}>One more photo</Text>
+            <Text style={styles.label}>{needPhoto ? "One more photo" : "More photos (optional)"}</Text>
             <PortfolioPhotos userId={userId} photos={photos} onChange={setPhotos} onError={setError} emptySlots={1} />
           </>
         ) : null}
@@ -330,10 +345,12 @@ export default function ProfileSetupScreen() {
         {step === "about" ? (
           <>
             <Text style={styles.title}>About you</Text>
-            <Field label="Your name">
-              <Input value={name} onChangeText={setName} placeholder="First and last name" />
-            </Field>
-            <Field label="Username" hint="Anyone can find you by it.">
+            {askName ? (
+              <Field label="Your name">
+                <Input value={name} onChangeText={setName} placeholder="First and last name" />
+              </Field>
+            ) : null}
+            <Field label="Username" hint="We picked one from your name. Anyone can find you by it.">
               <Input
                 value={handle ? `@${handle}` : ""}
                 onChangeText={(t) => setHandle(tidyHandle(t))}

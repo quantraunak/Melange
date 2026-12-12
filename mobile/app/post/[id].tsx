@@ -6,7 +6,6 @@ import {
   Linking,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -46,7 +45,8 @@ import {
   type CreatorInfo,
 } from "@/lib/db";
 import { ProjectTeam } from "@/components/ProjectTeam";
-import { projectUrl } from "@/lib/teams";
+import { shareProject } from "@/lib/share";
+import { GroupInviteCard } from "@/components/GroupInviteCard";
 
 const { width } = Dimensions.get("window");
 const HERO_H = 400;
@@ -248,6 +248,13 @@ export default function ProjectDetailScreen() {
             </View>
           ) : null}
 
+          {isMine && posted === "1" && userId ? (
+            <GroupInviteCard
+              userId={userId}
+              intro="Need people who aren't on Melange yet? Send one link to a group chat: up to 20 friends can join with it, for 2 weeks, and find your project on Discover."
+            />
+          ) : null}
+
           <ProjectTeam
             post={post}
             userId={userId}
@@ -312,7 +319,7 @@ export default function ProjectDetailScreen() {
         </Pressable>
         <View style={styles.topRight}>
           <Pressable
-            onPress={() => Share.share({ message: `${post.title} on Melange: ${projectUrl(post.id)}` }).catch(() => {})}
+            onPress={() => shareProject(post)}
             style={styles.glassBtn}
             accessibilityLabel="Share project"
           >

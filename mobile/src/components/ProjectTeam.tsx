@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Check, MessagesSquare, Search, Share as ShareIcon, Star, UserPlus, X } from "lucide-react-native";
@@ -20,7 +20,6 @@ import {
   inviteToProject,
   leaveProject,
   pickForProject,
-  projectUrl,
   removeFromProject,
   setProjectStory,
   reviewTeammate,
@@ -32,6 +31,7 @@ import {
   type Team,
   type TeamMember,
 } from "@/lib/teams";
+import { shareProject } from "@/lib/share";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 
@@ -121,7 +121,7 @@ export function ProjectTeam({
   if (!isOwner && !joined.length && !me) return null;
 
   const share = () =>
-    Share.share({ message: `${post.title} on Melange: ${projectUrl(post.id)}` }).catch(() => {});
+    shareProject(post);
 
 
   return (

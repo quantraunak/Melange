@@ -118,8 +118,8 @@ export type ScenePerson = {
 };
 
 /**
- * People for Discover once the projects run out: everyone with at least one
- * photo whom I haven't hearted and who isn't blocked either way, people in my
+ * People for Discover once the projects run out: everyone with a photo
+ * (profile or portfolio) whom I haven't hearted and who isn't blocked either way, people in my
  * area first. Area used to be a hard filter, which with this few people on
  * Melange meant picking one emptied the deck.
  *
@@ -153,8 +153,6 @@ export async function getDiscoverPeople(
         .from("profiles")
         .select(cols)
         .not("member_since", "is", null)
-        .not("portfolio_urls", "is", null)
-        .neq("portfolio_urls", "{}")
         .neq("user_id", userId)
         .order("member_since", { ascending: false })
         .limit(limit + skip.size);
@@ -181,7 +179,7 @@ export async function getDiscoverPeople(
         school: (p.school as string | null) ?? null,
         badge: (p.badge as string | null) ?? null,
       }))
-      .filter((p) => !skip.has(p.user_id) && p.portfolio_urls.length > 0)
+      .filter((p) => !skip.has(p.user_id) && (p.portfolio_urls.length > 0 || !!p.avatar_url))
       // Stable: within each group the newest members stay first.
       .sort((a, b) => Number(!!scene && b.scene === scene) - Number(!!scene && a.scene === scene))
       .slice(0, limit);

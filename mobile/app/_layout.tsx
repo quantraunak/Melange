@@ -49,14 +49,15 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       return;
     }
     // Just finished setting up: the project you were invited into, if
-    // there is one (33_project_teams.sql), else the Ideas page. Signed in: Discover.
+    // there is one (33_project_teams.sql), else Discover. (Ideas used to
+    // come first; it's one tap away on Discover.) Signed in: Discover.
     if (inSetup) {
       supabase
         .rpc("my_invited_project")
         .then(({ data }) =>
           typeof data === "string"
             ? router.replace({ pathname: "/post/[id]", params: { id: data } })
-            : router.replace("/ideas")
+            : router.replace("/(tabs)/connect")
         );
     }
     else if (inAuth) router.replace("/(tabs)/connect");

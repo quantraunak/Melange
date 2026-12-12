@@ -63,6 +63,7 @@ import {
   type NightPerson,
 } from "@/lib/nights";
 import { sceneLabel } from "@/lib/scenes";
+import { withMyInvite } from "@/lib/share";
 
 /** The public night page (web /n/[id]); get_shared_event serves it signed out. */
 const NIGHT_URL = "https://melange-psi.vercel.app/n";
@@ -250,7 +251,7 @@ export default function EventScreen() {
   const invite = async () => {
     if (!event) return;
     try {
-      await Share.share({ message: `${event.title} ${NIGHT_URL}/${event.id}` });
+      await Share.share({ message: `${event.title} ${await withMyInvite(`${NIGHT_URL}/${event.id}`)}` });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't open sharing.");
     }

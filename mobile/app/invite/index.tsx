@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { GroupInviteCard } from "@/components/GroupInviteCard";
+import { useAuth } from "@/lib/auth";
 import { createInvite, inviteMessage } from "@/lib/join";
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 
@@ -26,6 +28,7 @@ import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
 export default function InviteScreen() {
   const router = useRouter();
   const { post } = useLocalSearchParams<{ post?: string }>();
+  const { userId } = useAuth();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<"email" | "text" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +93,8 @@ export default function InviteScreen() {
             ? "Can't find them on Melange? Invite them, and they'll land on your project once they sign up."
             : "Each invite is for one person, works once, and lasts 7 days. Students can also sign up with their school email."}
         </Text>
+
+        {userId && !post ? <GroupInviteCard userId={userId} /> : null}
 
         <View style={styles.card}>
           <View style={styles.cardHead}>

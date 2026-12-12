@@ -46,6 +46,8 @@ export type CollabPost = {
   finished_story?: string | null;
   on_explore?: boolean | null;
   owner_agreed_at?: string | null;
+  /** 38_open_door.sql: a team post (like "Marketing Help"), kept off Discover. */
+  internal?: boolean | null;
 };
 
 /** Open roles vocabulary. Order is display order in the picker. */
@@ -734,7 +736,7 @@ export async function getFeedPosts(
 
     if (error) return { data: null, error: error.message };
 
-    const list = (posts as CollabPost[]) || [];
+    const list = ((posts as CollabPost[]) || []).filter((p) => !p.internal);
     const ownerIds = [...new Set(list.map((p) => p.owner_id))];
     const creators = await fetchCreators(ownerIds);
 
@@ -756,7 +758,7 @@ export async function getExplorePosts(
   try {
     const rpc = await supabase.rpc("explore_posts", { p_user_id: userId, p_limit: limit });
     if (!rpc.error && rpc.data) {
-      const list = (rpc.data as CollabPost[]) || [];
+      const list = ((rpc.data as CollabPost[]) || []).filter((p) => !p.internal);
       const ownerIds = [...new Set(list.map((p) => p.owner_id))];
       const creators = await fetchCreators(ownerIds);
       return {
@@ -778,7 +780,7 @@ export async function getExplorePosts(
 
     if (error) return { data: null, error: error.message };
 
-    const list = (posts as CollabPost[]) || [];
+    const list = ((posts as CollabPost[]) || []).filter((p) => !p.internal);
     const ownerIds = [...new Set(list.map((p) => p.owner_id))];
     const creators = await fetchCreators(ownerIds);
     return {
