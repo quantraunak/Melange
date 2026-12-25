@@ -3,7 +3,7 @@
     "name": "Melange",
     "slug": "melange",
     "owner": "melange-app",
-    "version": "2.7",
+    "version": "2.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "melange",
@@ -17,7 +17,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.melange.app",
-      "buildNumber": "32",
+      "buildNumber": "33",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Melange needs access to your photo library so you can pick photos for your profile and posts."
