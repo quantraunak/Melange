@@ -9,7 +9,7 @@ import { APP_STORE_URL, IOS_LIVE, SITE, SUPPORT_PATH, WEB_APP_PATH } from "./lib
 import { FEATURED_PROJECT_IDS } from "./lib/featured";
 
 // The home page has its own look: a film call sheet. Poster type for the
-// wordmark, mono for everything else, warm paper, one red for what's open.
+// wordmark, mono for everything else, Melange paper, indigo for the action and for what's open.
 const poster = Anton({ subsets: ["latin"], weight: "400", variable: "--font-poster" });
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-callsheet" });
 
@@ -21,15 +21,15 @@ export const metadata: Metadata = {
   openGraph: { title: "Melange", description: SITE.tagline, url: SITE.url, siteName: "Melange", type: "website" },
 };
 
-const PAPER = "bg-[#f4eee2]";
+const PAPER = "bg-[#fafaf7]";
 const INK = "text-[#1b1813]";
 const RULE = "border-[#1b1813]";
-const OPEN = "text-[#c8431c]";
+const OPEN = "text-[#4338ca]";
 const pill =
   "inline-flex items-center justify-center rounded-full border border-[#1b1813] px-5 py-2.5 text-[0.8rem] uppercase tracking-[0.08em] transition";
 
 function AppPill({ filled = false }: { filled?: boolean }) {
-  const cls = `${pill} ${filled ? "bg-[#1b1813] text-[#f4eee2] hover:bg-[#c8431c] hover:border-[#c8431c]" : "hover:bg-[#1b1813] hover:text-[#f4eee2]"}`;
+  const cls = `${pill} ${filled ? "bg-[#4338ca] border-[#4338ca] text-white hover:bg-[#3730a3] hover:border-[#3730a3]" : "hover:bg-[#1b1813] hover:text-[#fafaf7]"}`;
   return IOS_LIVE ? (
     <a href={APP_STORE_URL} className={cls}>
       Get the app
@@ -66,7 +66,7 @@ function CallSheet({
   stamp: string;
 }) {
   const body = (
-    <div className={`border ${RULE} bg-[#fbf8f1]`}>
+    <div className={`border ${RULE} bg-[#ffffff]`}>
       <div className={`flex items-center justify-between border-b ${RULE} px-4 py-2 text-[0.7rem] uppercase tracking-[0.14em]`}>
         <span>Call sheet</span>
         <span>{stamp}</span>
@@ -146,15 +146,15 @@ export default async function MarketingHome() {
       {/* Top bar */}
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-8">
         <div className="hidden gap-2 sm:flex">
-          <a href="#how" className={`${pill} hover:bg-[#1b1813] hover:text-[#f4eee2]`}>How it works</a>
-          <a href="#safety" className={`${pill} hover:bg-[#1b1813] hover:text-[#f4eee2]`}>Safety</a>
+          <a href="#how" className={`${pill} hover:bg-[#1b1813] hover:text-[#fafaf7]`}>How it works</a>
+          <a href="#safety" className={`${pill} hover:bg-[#1b1813] hover:text-[#fafaf7]`}>Safety</a>
         </div>
         <span className="font-[family-name:var(--font-poster)] text-2xl uppercase sm:hidden">Melange</span>
         <div className="flex gap-2">
-          <Link href="/join" className={`${pill} hidden hover:bg-[#1b1813] hover:text-[#f4eee2] min-[420px]:inline-flex`}>
+          <Link href="/join" className={`${pill} hidden hover:bg-[#1b1813] hover:text-[#fafaf7] min-[420px]:inline-flex`}>
             Have a code?
           </Link>
-          <Link href={WEB_APP_PATH} className={`${pill} hover:bg-[#1b1813] hover:text-[#f4eee2]`}>
+          <Link href={WEB_APP_PATH} className={`${pill} hover:bg-[#1b1813] hover:text-[#fafaf7]`}>
             Sign in
           </Link>
         </div>
@@ -178,7 +178,7 @@ export default async function MarketingHome() {
           </div>
           <div className="flex flex-wrap gap-2">
             <AppPill filled />
-            <Link href={SUPPORT_PATH} className={`${pill} hover:bg-[#1b1813] hover:text-[#f4eee2]`}>
+            <Link href={SUPPORT_PATH} className={`${pill} hover:bg-[#1b1813] hover:text-[#fafaf7]`}>
               Have a shoot? We&apos;ll help post it
             </Link>
           </div>
