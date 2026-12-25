@@ -78,6 +78,7 @@ export default function EditProfileScreen() {
   const [gradYear, setGradYear] = useState("");
   const [savedSchool, setSavedSchool] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -257,7 +258,7 @@ export default function EditProfileScreen() {
         <View
           style={{ flex: 1 }}
         >
-          <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ScrollView scrollEnabled={!dragging} automaticallyAdjustKeyboardInsets contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
             <ErrorBanner message={error} />
 
             <Pressable onPress={pickAvatar} style={styles.avatarRow} accessibilityRole="button">
@@ -331,8 +332,8 @@ export default function EditProfileScreen() {
 
             {/* Photos save as they're picked, not on Save: they're files. */}
             {userId ? (
-              <Field label="Photos">
-                <PortfolioPhotos userId={userId} photos={photos} onChange={setPhotos} onError={setError} />
+              <Field label="Photos" hint="Hold a photo and drag it to move it. The first one shows first.">
+                <PortfolioPhotos userId={userId} photos={photos} onChange={setPhotos} onError={setError} onDragging={setDragging} />
               </Field>
             ) : null}
 
