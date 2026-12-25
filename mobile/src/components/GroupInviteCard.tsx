@@ -59,7 +59,7 @@ export function GroupInviteCard({ userId, intro }: { userId: string; intro?: str
   const share = async () => {
     const l = link && inviteStatus(link) === "open" ? link : await make(false);
     if (!l) return;
-    await Share.share({ message: groupInviteMessage(l.token) }).catch(() => {});
+    await Share.share({ message: groupInviteMessage(l) }).catch(() => {});
     load();
   };
 

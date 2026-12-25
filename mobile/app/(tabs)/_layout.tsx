@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
-import { Compass, LayoutGrid, Sparkles, MessageCircle, UserRound } from "lucide-react-native";
+import { Compass, LayoutGrid, Sparkles, MessageCircle, UserRound, Heart } from "lucide-react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 import { Glass } from "@/components/ui/Glass";
@@ -145,7 +145,7 @@ function GlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                 key={route.key}
                 accessibilityRole="button"
                 accessibilityState={focused ? { selected: true } : {}}
-                accessibilityLabel={label}
+                accessibilityLabel={badge > 0 ? `${label}, ${badge} new` : label}
                 onPress={onPress}
                 style={styles.tab}
               >
@@ -158,7 +158,10 @@ function GlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                   {label}
                 </Text>
                 {badge > 0 ? (
-                  <View style={styles.badge}>
+                  // A little heart with the count in it: something new is
+                  // waiting in Messages (a message, or a match not opened yet).
+                  <View style={styles.badge} pointerEvents="none">
+                    <Heart size={26} color={colors.danger} fill={colors.danger} strokeWidth={0} />
                     <Text style={styles.badgeText}>{badge > 9 ? "9+" : badge}</Text>
                   </View>
                 ) : null}
@@ -215,15 +218,18 @@ const styles = StyleSheet.create({
   tabLabelOn: { fontFamily: "Inter_600SemiBold", color: colors.text },
   badge: {
     position: "absolute",
-    top: 2,
-    right: "22%",
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: radii.pill,
-    backgroundColor: colors.text,
+    top: -2,
+    right: "16%",
+    width: 26,
+    height: 26,
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { ...typography.micro, color: colors.white, lineHeight: 14 },
+  badgeText: {
+    ...typography.micro,
+    position: "absolute",
+    top: 5,
+    color: colors.white,
+    fontFamily: "Inter_600SemiBold",
+  },
 });

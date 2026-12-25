@@ -99,7 +99,6 @@ export function ProfileScreen({
   const router = useRouter();
   const { userId: me } = useAuth();
   const isMe = !!me && viewedId === me;
-  const [inviter, setInviter] = useState<string | null>(null);
   const [allProjects, setAllProjects] = useState<ProjectRow[]>([]);
   const [reviews, setReviews] = useState<ProjectReview[]>([]);
 
@@ -123,16 +122,6 @@ export function ProfileScreen({
     ]);
     setWorkedOn(on);
     setProfile(p.data);
-    if (p.data?.invited_by) {
-      supabase
-        .from("profiles")
-        .select("name")
-        .eq("user_id", p.data.invited_by)
-        .maybeSingle()
-        .then(({ data }) => setInviter((data?.name as string | undefined)?.split(" ")[0] ?? null));
-    } else {
-      setInviter(null);
-    }
     // Every project they posted: open, and finished. (Hidden ones only on
     // your own profile.)
     supabase
@@ -319,7 +308,7 @@ export function ProfileScreen({
             ) : (
               <RatingLine trust={trust} />
             )}
-            {badgeLine(profile, inviter) ? <Text style={styles.badge}>{badgeLine(profile, inviter)}</Text> : null}
+            {badgeLine(profile) ? <Text style={styles.badge}>{badgeLine(profile)}</Text> : null}
             {/* A school someone typed in without a school email: shown, not "verified". */}
             {profile.school && profile.badge !== "student" && profile.badge !== "alum" ? (
               <Text style={styles.city}>{profile.school}</Text>

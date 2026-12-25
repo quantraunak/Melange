@@ -132,23 +132,44 @@ export function inviteUrl(token: string): string {
   return `${SITE_URL}/i/${token}`;
 }
 
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "You have until Fri, Jan 8 to get on." from an invite's expiry, or the
+ * same with a number of days when the date is missing or unreadable.
+ */
+export function deadlineLine(expiresAt: string | null | undefined, fallbackDays: number): string {
+  const t = expiresAt ? Date.parse(expiresAt) : NaN;
+  if (Number.isNaN(t)) return `You have ${fallbackDays} days to get on.`;
+  const d = new Date(t);
+  return `You have until ${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} to get on.`;
+}
+
+/**
+ * The "it's not open to everyone" line. It says Melange is members-only
+ * without saying how hard it is to get in: anyone with a school email can.
+ */
+export const MEMBERS_LINE = "Melange is members-only for now, and this is your way in.";
+
 /** The message that goes with an invite. */
-export function inviteMessage(token: string, forEmail: boolean): string {
+export function inviteMessage(invite: Pick<Invite, "token" | "expires_at">, forEmail: boolean): string {
   return [
     "I'm inviting you to Melange, where California creatives find people to make things with ✨",
+    MEMBERS_LINE,
     forEmail
-      ? "Sign up with this email address (or your school email if you're a student)."
-      : "This link works once and for 7 days.",
-    inviteUrl(token),
+      ? `Sign up with this email address (or your school email if you're a student). ${deadlineLine(invite.expires_at, 7)}`
+      : `This link works once. ${deadlineLine(invite.expires_at, 7)}`,
+    inviteUrl(invite.token),
   ].join("\n\n");
 }
 
 /** The message that goes with a group link. */
-export function groupInviteMessage(token: string): string {
+export function groupInviteMessage(invite: Pick<Invite, "token" | "expires_at">): string {
   return [
     "Come join me on Melange, where California creatives find people to make things with ✨",
-    "This link works for a group of friends, for 2 weeks.",
-    inviteUrl(token),
+    `${MEMBERS_LINE} The link is for a small group of friends. ${deadlineLine(invite.expires_at, 14)}`,
+    inviteUrl(invite.token),
   ].join("\n\n");
 }
 
@@ -262,11 +283,11 @@ export type BadgeFields = {
 };
 
 /**
- * "Verified UCLA student", "UCLA alum, 2026", "Invited by Amy",
- * "Melange consultant", "Invited by Melange". A student stays an alum for
- * two years after their graduation year; after that, no school line.
+ * "Verified UCLA student", "UCLA alum, 2026", "Melange consultant". A student
+ * stays an alum for two years after their graduation year; after that, no
+ * school line. Who invited someone is never shown on their profile.
  */
-export function badgeLine(p: BadgeFields, inviterFirstName?: string | null, now = new Date()): string | null {
+export function badgeLine(p: BadgeFields, now = new Date()): string | null {
   const year = now.getFullYear();
   switch (p.badge) {
     case "student":
@@ -279,10 +300,6 @@ export function badgeLine(p: BadgeFields, inviterFirstName?: string | null, now 
     }
     case "consultant":
       return "Melange consultant";
-    case "melange":
-      return "Invited by Melange";
-    case "invited":
-      return inviterFirstName ? `Invited by ${inviterFirstName}` : null;
     default:
       return null;
   }

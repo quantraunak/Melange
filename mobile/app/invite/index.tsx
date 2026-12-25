@@ -48,7 +48,7 @@ export default function InviteScreen() {
       setError(err || "Couldn't make the invite. Try again.");
       return;
     }
-    const body = inviteMessage(data.token, true);
+    const body = inviteMessage(data, true);
     const url = `mailto:${encodeURIComponent(e)}?subject=${encodeURIComponent("Join me on Melange")}&body=${encodeURIComponent(body)}`;
     // No mail app set up: the share sheet, so it can still go by any app.
     const opened = await Linking.openURL(url).then(
@@ -69,7 +69,7 @@ export default function InviteScreen() {
       setError(err || "Couldn't make the invite. Try again.");
       return;
     }
-    const body = inviteMessage(data.token, false);
+    const body = inviteMessage(data, false);
     const url = Platform.OS === "ios" ? `sms:&body=${encodeURIComponent(body)}` : `sms:?body=${encodeURIComponent(body)}`;
     const opened = await Linking.openURL(url).then(
       () => true,
