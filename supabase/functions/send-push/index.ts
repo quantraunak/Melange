@@ -152,11 +152,18 @@ Deno.serve(async (req: Request) => {
 
     const recipient = match.user1_id === sender_id ? match.user2_id : match.user1_id;
     const [tokens, name] = await Promise.all([tokensFor(recipient), nameFor(sender_id)]);
+    // The first message in a chat is how a reach-out match arrives (no
+    // "match" push is sent for those), so it says it's a new match.
+    const { count } = await admin
+      .from("messages")
+      .select("id", { head: true, count: "exact" })
+      .eq("match_id", match_id);
+    const first = count === 1;
 
     await sendExpo(tokens.map((to) => ({
       to,
       sound: "default",
-      title: name,
+      title: first ? `New match ✦ ${name}` : name,
       body: content.slice(0, 140),
       data: { kind: "message", matchId: match_id },
     })));

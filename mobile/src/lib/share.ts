@@ -30,6 +30,15 @@ export async function withMyInvite(url: string): Promise<string> {
   return token ? `${url}${url.includes("?") ? "&" : "?"}i=${token}` : url;
 }
 
+/**
+ * When the link carries my invite, a line saying it's a way in (Melange is
+ * members-only); without one the link only opens the page, so no promise.
+ * Same words as MEMBERS_LINE in join.ts.
+ */
+function wayIn(url: string): string {
+  return /[?&]i=/.test(url) ? "\n\nMelange is members-only for now, and this link is your way in." : "";
+}
+
 /** The system share sheet with one message. Returns an error line or null. */
 export async function shareText(message: string): Promise<string | null> {
   try {
@@ -51,13 +60,13 @@ export async function shareProfile(
   const url = await withMyInvite(p.handle ? `${SITE_URL}/u/${p.handle}` : SITE_URL);
   const first = p.name.split(" ")[0] || "them";
   const message = isMine
-    ? `My Melange profile ✨ ${url}`
-    : `Check out ${first} on Melange ✨ ${url}`;
+    ? `My Melange profile ✨ ${url}${wayIn(url)}`
+    : `Check out ${first} on Melange ✨ ${url}${wayIn(url)}`;
   return shareText(message);
 }
 
 /** Share a project: its web page, with my invite on it. */
 export async function shareProject(post: { id: string; title: string }): Promise<string | null> {
   const url = await withMyInvite(`${SITE_URL}/p/${post.id}`);
-  return shareText(`${post.title} on Melange: ${url}`);
+  return shareText(`${post.title} on Melange: ${url}${wayIn(url)}`);
 }

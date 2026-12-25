@@ -1052,8 +1052,20 @@ function conversationContext(
   }
 }
 
+/** How long a brand-new match with no messages counts as new. */
+const NEW_MATCH_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Unread: their message came after I last opened the chat, or it's a new
+ * match (from the last two weeks, that I didn't start) that I haven't opened
+ * yet, even with no messages in it, so the Messages tab shows it.
+ */
 export function isMatchUnread(match: MatchWithPost, userId: string): boolean {
-  if (!match.last_message) return false;
+  if (!match.last_message) {
+    if (match.last_read_at || match.started_by === userId) return false;
+    const made = Date.parse(match.created_at);
+    return !Number.isNaN(made) && Date.now() - made < NEW_MATCH_MS;
+  }
   if (match.last_message.sender_id === userId) return false;
   if (!match.last_read_at) return true;
   return match.last_message.created_at > match.last_read_at;

@@ -5,12 +5,15 @@ import { Plus } from "lucide-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { colors, fonts, GUTTER, radii, spacing, typography } from "@/lib/theme";
-import { getMyPosts } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 
 /**
- * Whether this person has posted a project yet. Re-checked every time the
- * screen comes into focus, so the nudge goes away the moment they post.
- * `null` until known: nobody gets nudged on a guess.
+ * Whether this person has put anything up yet: a project, an Explore post, an
+ * event, or a spot on someone else's project team. Any of those counts, so
+ * someone who posted on Explore isn't asked "what project are you working
+ * on?". Re-checked every time the screen comes into focus, so the reminder
+ * goes away the moment they post. `null` until known, and stays `null` if a
+ * check fails: nobody gets reminded on a guess.
  */
 export function useHasPosted(userId: string | null): boolean | null {
   const [posted, setPosted] = useState<boolean | null>(null);
@@ -18,9 +21,19 @@ export function useHasPosted(userId: string | null): boolean | null {
     useCallback(() => {
       if (!userId) return;
       let alive = true;
-      getMyPosts(userId)
-        .then(({ data }) => {
-          if (alive && data) setPosted(data.length > 0);
+      const one = (table: string, col: string) =>
+        supabase.from(table).select(col, { head: true, count: "exact" }).eq(col, userId).limit(1);
+      Promise.all([
+        one("collab_posts", "owner_id"),
+        one("collab_stories", "author_id"),
+        one("events", "host_id"),
+        one("project_members", "user_id"),
+      ])
+        .then((results) => {
+          if (!alive) return;
+          if (results.some((r) => (r.count ?? 0) > 0)) return setPosted(true);
+          // Only "no" when every check answered.
+          if (results.every((r) => !r.error)) setPosted(false);
         })
         .catch(() => {});
       return () => {
@@ -57,7 +70,7 @@ export function turnOffPostReminder(userId: string): void {
 /**
  * The one reminder to post a project (there used to be a popup and a card).
  * It shows until you post, or until you tap "I'm only looking for projects",
- * and then never again; otherwise at most once every 3 times you open the
+ * and then never again; otherwise at most once every 10 times you open the
  * app. `after` is what the slot shows otherwise (the notifications ask).
  */
 export function FirstPostNudge({
@@ -85,8 +98,8 @@ export function FirstPostNudge({
           countLaunch(),
         ]);
         if (!live || off === "1" || shownThisLaunch) return;
-        // Opens 1, 4, 7...: at most once every three.
-        if ((opens - 1) % 3 !== 0) return;
+        // Opens 1, 11, 21...: at most once every ten.
+        if ((opens - 1) % 10 !== 0) return;
         shownThisLaunch = true;
         setPopup(true);
       }, 900);

@@ -387,7 +387,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
           <input name="email" type="email" placeholder="Their email (optional)" className={`w-full ${field}`} />
           <select name="badge" className={`w-full ${field}`} defaultValue="melange">
-            <option value="melange">Invited by Melange</option>
+            <option value="melange">No badge</option>
             <option value="consultant">Melange consultant</option>
             <option value="alum">Recent grad: [school] alum, [year]</option>
           </select>
@@ -401,8 +401,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <form action={adminGroupInvite} className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 text-sm">
           <h2 className="font-semibold text-gray-900">Group link</h2>
           <p className="text-gray-500">
-            One link for lots of friends: anyone can join with it until it&apos;s used up or expires. They show as
-            &quot;Invited by Melange&quot;. Only send it to people you know; cancel it here any time.
+            One link for lots of friends: anyone can join with it until it&apos;s used up or expires. Their profiles
+            show no badge. Only send it to people you know; cancel it here any time.
           </p>
           <div className="flex flex-wrap gap-2 items-center">
             <label className="flex items-center gap-2">
@@ -421,7 +421,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <span className="font-semibold capitalize w-16">{status(r)}</span>
               <span>{r.max_uses ? `Group link · ${r.uses ?? 0} of ${r.max_uses} joined` : r.email ?? "Text link"}</span>
               <span className="text-gray-500">
-                {r.badge === "melange" ? "Invited by Melange" : r.badge === "consultant" ? "Melange consultant" : r.badge === "alum" ? `${r.school ?? "?"} alum, ${r.grad_year ?? "?"}` : "Invited by a member"}
+                {r.badge === "melange" ? "No badge" : r.badge === "consultant" ? "Melange consultant" : r.badge === "alum" ? `${r.school ?? "?"} alum, ${r.grad_year ?? "?"}` : "From a member"}
               </span>
               <span className="text-gray-500">
                 from {r.inviter_id ? <PersonLine p={people.get(r.inviter_id)} people={people} /> : "Melange (admin)"}
