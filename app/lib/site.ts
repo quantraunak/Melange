@@ -30,8 +30,8 @@ export const SUPPORT_PATH = "/support";
 
 export const SITE = {
   name: "Melange",
-  tagline: "Where creative people find their next collaboration.",
+  tagline: "Post a shoot, list who you need, and fill the spots with people near you.",
   description:
-    "Melange is a free iPhone app where photographers, models, stylists and other creatives find people whose work fits theirs, see who's into what they make, and make something together. Around San Diego, LA and SF.",
+    "Melange is a free iPhone app for California photographers, models, stylists, makeup artists and filmmakers. Post a shoot with the spots that are open, send one link, and pick who joins.",
   url: "https://melange-psi.vercel.app",
 } as const;
