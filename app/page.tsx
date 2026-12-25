@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
 import WaitlistForm from "./components/WaitlistForm";
-import { SiteFooter, SiteHeader } from "./components/SiteChrome";
-import { SCENES } from "./lib/scenes";
+import { RemoteImg, SiteFooter, SiteHeader } from "./components/SiteChrome";
+import { getSharedProject, type SharedProject } from "./lib/publicData";
 import { APP_STORE_URL, IOS_LIVE, SITE, SUPPORT_PATH } from "./lib/site";
+import { FEATURED_PROJECT_IDS } from "./lib/featured";
 
+export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: { absolute: "Melange: where creative people find their next collaboration" },
+  title: { absolute: "Melange: post a shoot, fill the open spots" },
   description: SITE.description,
   openGraph: {
     title: "Melange",
@@ -20,9 +21,7 @@ export const metadata: Metadata = {
   },
 };
 
-/* ------------------------------------------------------------------ */
-
-/** The one filled button on the page: the app is open to anyone. */
+/** The one filled button on the page. */
 function GetAppCta() {
   const cls =
     "melange-btn-primary inline-flex w-full items-center justify-center rounded-lg px-6 py-3 text-base font-semibold text-white sm:w-auto";
@@ -35,58 +34,8 @@ function GetAppCta() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-
-const STEPS = [
-  {
-    title: "Find people whose work fits yours",
-    body: "Discover shows photographers, models, stylists and other creatives near you, and the projects they're putting together. Melange learns your taste from what you make and like.",
-  },
-  {
-    title: "See who's into your work",
-    body: "Heart someone's work and they find out it was you. When someone hearts yours, you can write back right away.",
-  },
-  {
-    title: "Meet, and make something",
-    body: "Plan it in chat, or meet at an event: everyone going shares a chat before it and a private photo roll after it.",
-  },
-  {
-    title: "Get credit for it",
-    body: "Post what you made and credit everyone on it. It shows on your profile, and on theirs.",
-  },
-];
-
-// Captured from the iOS app (1.7) on a demo account, so every face and name
-// in them is seeded demo content, not a real user.
-const SCREENS = [
-  { src: "/screenshots/discover.png", label: "Discover: people in your scene." },
-  { src: "/screenshots/explore.png", label: "Shoots people made, with everyone credited." },
-  { src: "/screenshots/showcase.png", label: "A shoot, with credits for everyone on it." },
-];
-
-function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
-  return (
-    <Image
-      src={src}
-      alt={alt}
-      width={603}
-      height={1311}
-      priority={priority}
-      className="h-auto w-full rounded-[1.25rem] border border-rule bg-white"
-    />
-  );
-}
-
 /** A hairline-topped section with a small-caps label in the margin on wide screens. */
-function Section({
-  id,
-  label,
-  children,
-}: {
-  id?: string;
-  label: string;
-  children: React.ReactNode;
-}) {
+function Section({ id, label, children }: { id?: string; label: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20 border-t border-rule">
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 py-14 sm:px-6 sm:py-20 md:grid-cols-[10rem_1fr] md:gap-10">
@@ -97,144 +46,106 @@ function Section({
   );
 }
 
-/* ------------------------------------------------------------------ */
+/** Projects we picked by hand that still have a spot open. Real posts only. */
+async function openProjects(): Promise<SharedProject[]> {
+  const all = await Promise.all(FEATURED_PROJECT_IDS.map((id) => getSharedProject(id)));
+  return all.filter(
+    (p): p is SharedProject => !!p && p.status === "open" && p.slots.some((s) => s.filled < s.count),
+  );
+}
+
+function OpenSpot({ p }: { p: SharedProject }) {
+  const open = p.slots.filter((s) => s.filled < s.count);
+  return (
+    <li>
+      <Link href={`/p/${p.id}`} className="group grid grid-cols-[5rem_1fr] gap-4 py-5 sm:grid-cols-[7rem_1fr]">
+        <div className="aspect-square overflow-hidden rounded-sm bg-stone-200">
+          {p.cover_url ? <RemoteImg src={p.cover_url} alt={p.title} className="h-full w-full object-cover" /> : null}
+        </div>
+        <div className="min-w-0">
+          <p className="font-display text-xl font-semibold leading-tight group-hover:underline sm:text-2xl">{p.title}</p>
+          <p className="mt-1 text-sm text-muted-ink">Posted by {p.owner.name ?? "a member"}</p>
+          <p className="mt-2 text-sm">
+            Needs {open.map((s) => `${s.count - s.filled} ${s.label}`).join(", ")}
+          </p>
+        </div>
+      </Link>
+    </li>
+  );
+}
 
 export default async function MarketingHome() {
+  const projects = await openProjects();
+
   return (
     <main className="min-h-screen overflow-x-hidden bg-paper text-ink">
       <SiteHeader landing />
 
-      {/* ---------------- Opening ---------------- */}
       <section>
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-12 px-4 pb-16 pt-12 sm:px-6 sm:pt-20 lg:grid-cols-[1fr_17rem] lg:gap-16">
-          <div className="min-w-0">
-            <p className="melange-label">San Diego · LA · SF · Remote</p>
+        <div className="mx-auto max-w-5xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
+          <p className="melange-label">Los Angeles · San Diego · Bay Area</p>
 
-            <h1 className="mt-5 font-display text-[2.6rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-              Where creative people find their next collaboration.
-            </h1>
+          <h1 className="mt-5 max-w-3xl font-display text-[2.6rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
+            Post a shoot. List who you need. Send one link.
+          </h1>
 
-            <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted-ink">
-              A photographer needs a model. A model needs a stylist. A filmmaker
-              needs a whole crew. On Melange you find people whose work fits
-              yours, see who&apos;s into what you make, and make something
-              together.
-            </p>
+          <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted-ink">
+            Melange is a free iPhone app for photographers, models, stylists, makeup artists and
+            filmmakers in California. Put up what you&apos;re making and the spots that are open.
+            People ask for a spot, you choose who&apos;s in, and everyone on it gets credit on their
+            profile when it&apos;s done.
+          </p>
 
-            <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
-              <GetAppCta />
-              <a
-                href="#updates"
-                className="text-sm font-medium text-ink underline decoration-rule underline-offset-4 hover:decoration-ink"
-              >
-                Or get updates when we open near you
-              </a>
-            </div>
-
-            <p className="mt-6 text-sm text-muted-ink">
-              Free on iPhone. No ads. For California artists: sign up with your school email, or
-              with an invite from anyone already on Melange.
-            </p>
+          <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
+            <GetAppCta />
+            <Link
+              href={SUPPORT_PATH}
+              className="text-sm font-medium text-ink underline decoration-rule underline-offset-4 hover:decoration-ink"
+            >
+              Have a shoot coming up? We&apos;ll help you post it
+            </Link>
           </div>
 
-          <figure className="w-full max-w-[17rem]">
-            <Screenshot src={SCREENS[0].src} alt="Melange on iPhone, the Discover tab" priority />
-            <figcaption className="mt-3 text-xs text-muted-ink">
-              The app today. Screens use a demo account.
-            </figcaption>
-          </figure>
+          <p className="mt-6 text-sm text-muted-ink">
+            Sign up with your school email, or open a link someone on Melange sent you.
+          </p>
         </div>
       </section>
 
-      {/* ---------------- How it works ---------------- */}
+      {projects.length ? (
+        <Section id="spots" label="Open spots">
+          <ul className="divide-y divide-rule border-y border-rule">
+            {projects.map((p) => (
+              <OpenSpot key={p.id} p={p} />
+            ))}
+          </ul>
+          <p className="mt-4 text-sm text-muted-ink">Tap one to see the shoot and ask for the spot.</p>
+        </Section>
+      ) : null}
+
       <Section id="how" label="How it works">
-        <ol className="divide-y divide-rule border-y border-rule">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="grid grid-cols-[2.25rem_1fr] gap-x-3 py-7 sm:grid-cols-[3rem_1fr]">
-              <span className="font-display text-2xl leading-none tabular-nums text-muted-ink">
-                {i + 1}
-              </span>
-              <div className="min-w-0">
-                <h2 className="font-display text-2xl font-semibold leading-tight sm:text-[1.75rem]">
-                  {s.title}
-                </h2>
-                <p className="mt-2 max-w-2xl leading-relaxed text-muted-ink">{s.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Section>
-
-      {/* ---------------- Tables ---------------- */}
-      <Section id="tables" label="Who you sit with">
-        <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
-          Melange learns your taste, and checks itself against random picks.
-        </h2>
-        <div className="mt-6 max-w-2xl space-y-4 text-lg leading-relaxed text-muted-ink">
+        <div className="max-w-2xl space-y-4 text-lg leading-relaxed">
           <p>
-            We read taste from what you make and what you heart: the photos, not your face. That
-            tells us whose work belongs together, and whose roles make each other&apos;s work
-            possible, so we can suggest who to meet and seat groups at events.
+            A photographer posts a shoot for Saturday in Echo Park and adds two spots: a model and a
+            stylist. They send the link to a group chat, or put it in their story.
           </p>
-          <p>
-            Then we check. At an event, half the tables are ours and half are random, and we
-            compare who hearted each other, who was still talking a week later, and who came back.
-            If our suggestions aren&apos;t better than chance, we&apos;ll change them.
+          <p className="text-muted-ink">
+            Anyone who opens it sees the shoot and what&apos;s still open, and taps the spot they
+            want. The app sends the ask once they&apos;ve signed up. The photographer picks who joins. After the shoot they post the photos
+            and tag the team, and it shows up on everyone&apos;s profile.
+          </p>
+          <p className="text-muted-ink">
+            No shoot of your own yet? Make a profile with your work, and look through what people
+            near you are putting together.
           </p>
         </div>
       </Section>
 
-      {/* ---------------- Scenes ---------------- */}
-      <Section id="scenes" label="Where">
-        <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
-          A few places at a time, so the people you meet live near you.
-        </h2>
-        <ul className="mt-8 divide-y divide-rule border-y border-rule">
-          {SCENES.map((s) => (
-            <li key={s.id} className="flex items-baseline justify-between gap-4 py-4">
-              <span className="min-w-0">
-                <span className={`font-display text-2xl font-semibold ${s.live ? "" : "text-muted-ink"}`}>
-                  {s.label}
-                </span>
-                <span className="ml-3 text-muted-ink">{s.place}</span>
-              </span>
-              <span className="melange-label shrink-0">{s.live ? "Now" : "Soon"}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* ---------------- Screens ---------------- */}
-      <Section label="The app">
-        <div className="grid grid-cols-1 gap-10 min-[480px]:grid-cols-3 min-[480px]:gap-5">
-          {SCREENS.map((sc) => (
-            <figure key={sc.src} className="w-full max-w-[16rem] min-[480px]:max-w-none">
-              <Screenshot src={sc.src} alt={sc.label} />
-              <figcaption className="mt-3 text-sm text-muted-ink">{sc.label}</figcaption>
-            </figure>
-          ))}
-        </div>
-        <p className="mt-6 text-xs text-muted-ink">
-          Screens from the iPhone app on a demo account; the people in them are placeholders.
-        </p>
-      </Section>
-
-      {/* ---------------- Safety ---------------- */}
       <Section id="safety" label="Safety">
-        <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
-          You&apos;re meeting strangers. Here&apos;s what we do about it.
-        </h2>
-        <ul className="mt-6 max-w-2xl space-y-3 leading-relaxed text-muted-ink">
-          <li>Events are shared by friends, so the room is friends of friends.</li>
-          <li>
-            You can block or report any person, post or message, including in an event
-            chat. A person reads every report.
-          </li>
-          <li>Every account is 18+.</li>
-          <li>
-            Your data is locked to your account in the database, and you can delete your
-            account and everything in it from inside the app.
-          </li>
+        <ul className="max-w-2xl space-y-3 leading-relaxed text-muted-ink">
+          <li>The person who posts a shoot decides who joins it. Nobody is added on their own.</li>
+          <li>You can block or report any person, post or message. A person reads every report.</li>
+          <li>Every account is 18+, and you can delete yours and everything in it from the app.</li>
         </ul>
         <p className="mt-6 leading-relaxed text-muted-ink">
           Questions or worries:{" "}
@@ -245,14 +156,12 @@ export default async function MarketingHome() {
         </p>
       </Section>
 
-      {/* ---------------- Updates (writes to the waitlist table) ---------------- */}
       <Section id="updates" label="Updates">
         <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
-          Not in San Diego, LA or SF?
+          Not in California?
         </h2>
         <p className="mt-4 max-w-xl leading-relaxed text-muted-ink">
-          Leave your email and where you are. We&apos;ll tell you when Melange opens near you,
-          and when there&apos;s an event close by.
+          Leave your email and where you are, and we&apos;ll write when Melange opens near you.
         </p>
         <div className="mt-8 max-w-2xl">
           <WaitlistForm />
