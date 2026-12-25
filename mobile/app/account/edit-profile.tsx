@@ -331,7 +331,7 @@ export default function EditProfileScreen() {
 
             {/* Photos save as they're picked, not on Save: they're files. */}
             {userId ? (
-              <Field label="Photos">
+              <Field label="Photos" hint="Tap a photo to show it first, move it, or remove it.">
                 <PortfolioPhotos userId={userId} photos={photos} onChange={setPhotos} onError={setError} />
               </Field>
             ) : null}

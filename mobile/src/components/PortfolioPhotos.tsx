@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Dimensions, Image, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Dimensions, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Plus, X } from "lucide-react-native";
 
-import { colors, GUTTER, radii, spacing } from "@/lib/theme";
+import { colors, GUTTER, radii, spacing, typography } from "@/lib/theme";
 import { PORTFOLIO_MAX_IMAGES, updatePortfolio, uploadFile } from "@/lib/db";
 
 /** Three columns inside the screen gutter. */
 const TILE = (Dimensions.get("window").width - GUTTER * 2 - spacing.sm * 2) / 3;
 
 /**
- * The profile photo grid: add from the library, tap a photo to remove it.
+ * The profile photo grid: add from the library; tap a photo to show it
+ * first, move it earlier or later, or remove it.
  *
  * Photos are files, so they save as they're picked rather than on a Save
  * button. Shared by Edit profile and the after-signup photos step, so the
@@ -79,21 +80,40 @@ export function PortfolioPhotos({
     setBusy(false);
   };
 
+  /** Writes a new order (or a removal) and only then shows it. */
+  const save = async (next: string[]) => {
+    setBusy(true);
+    onError(null);
+    const { error } = await updatePortfolio(userId, next);
+    setBusy(false);
+    if (error) onError(error);
+    else onChange(next);
+  };
+
+  const moved = (from: number, to: number): string[] => {
+    const next = [...photos];
+    const [p] = next.splice(from, 1);
+    next.splice(to, 0, p);
+    return next;
+  };
+
   const remove = (idx: number) => {
     Alert.alert("Remove photo?", undefined, [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: async () => {
-          const next = photos.filter((_, i) => i !== idx);
-          setBusy(true);
-          const { error } = await updatePortfolio(userId, next);
-          setBusy(false);
-          if (error) onError(error);
-          else onChange(next);
-        },
-      },
+      { text: "Remove", style: "destructive", onPress: () => save(photos.filter((_, i) => i !== idx)) },
+    ]);
+  };
+
+  /** Tap a photo: put it first, move it, or remove it. */
+  const options = (idx: number) => {
+    if (busy) return;
+    const last = photos.length - 1;
+    Alert.alert(idx === 0 ? "This photo shows first" : "Photo", undefined, [
+      ...(idx > 0 ? [{ text: "Show first", onPress: () => save(moved(idx, 0)) }] : []),
+      ...(idx > 1 ? [{ text: "Move earlier", onPress: () => save(moved(idx, idx - 1)) }] : []),
+      ...(idx < last ? [{ text: "Move later", onPress: () => save(moved(idx, idx + 1)) }] : []),
+      { text: "Remove", style: "destructive" as const, onPress: () => remove(idx) },
+      { text: "Cancel", style: "cancel" as const },
     ]);
   };
 
@@ -106,11 +126,13 @@ export function PortfolioPhotos({
         <Pressable
           key={`${url}-${idx}`}
           style={styles.tile}
-          onPress={() => remove(idx)}
+          onPress={() => options(idx)}
           disabled={busy}
-          accessibilityLabel="Remove photo"
+          accessibilityRole="button"
+          accessibilityLabel={idx === 0 ? "Photo 1, shows first. Move or remove" : `Photo ${idx + 1}. Move or remove`}
         >
           <Image source={{ uri: url }} style={styles.tileImg} />
+          {idx === 0 && photos.length > 1 ? <Text style={styles.first}>First</Text> : null}
           <View style={styles.tileRemove}>
             <X size={12} color={colors.white} />
           </View>
@@ -150,6 +172,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.lineStrong,
+  },
+  first: {
+    ...typography.micro,
+    position: "absolute",
+    left: spacing.xs,
+    bottom: spacing.xs,
+    paddingHorizontal: 6,
+    borderRadius: radii.sm,
+    overflow: "hidden",
+    color: colors.white,
+    backgroundColor: colors.scrim,
   },
   tileRemove: {
     position: "absolute",
