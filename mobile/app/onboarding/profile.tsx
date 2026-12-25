@@ -55,6 +55,7 @@ export default function ProfileSetupScreen() {
   const [conduct, setConduct] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [bio, setBio] = useState("");
@@ -307,7 +308,7 @@ export default function ProfileSetupScreen() {
         </Text>
       </View>
 
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+      <ScrollView scrollEnabled={!dragging} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         {step === "rules" ? (
           <>
             <Text style={styles.title}>Before you start</Text>
@@ -338,7 +339,7 @@ export default function ProfileSetupScreen() {
               </View>
             </Pressable>
             <Text style={styles.label}>{needPhoto ? "One more photo" : "More photos (optional)"}</Text>
-            <PortfolioPhotos userId={userId} photos={photos} onChange={setPhotos} onError={setError} emptySlots={1} />
+            <PortfolioPhotos userId={userId} photos={photos} onChange={setPhotos} onError={setError} onDragging={setDragging} emptySlots={1} />
           </>
         ) : null}
 
