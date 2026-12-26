@@ -162,9 +162,12 @@ export default async function MarketingHome() {
 
       {/* Wordmark */}
       <section className="mx-auto max-w-6xl px-4 sm:px-8">
-        <h1 className="select-none font-[family-name:var(--font-poster)] text-[30vw] uppercase leading-[0.8] tracking-[-0.01em] lg:text-[20rem]">
-          Melange
-        </h1>
+        {/* Sized in container units so the word always spans exactly the column width. */}
+        <div className="@container">
+          <h1 className="select-none whitespace-nowrap font-[family-name:var(--font-poster)] text-[29cqw] uppercase leading-[0.8] tracking-[-0.01em]">
+            Melange
+          </h1>
+        </div>
         <div className={`mt-6 grid grid-cols-1 gap-6 border-t ${RULE} pt-6 md:grid-cols-[1fr_auto] md:items-end`}>
           <div>
             <p className="text-lg font-medium uppercase tracking-[0.04em] sm:text-2xl">
