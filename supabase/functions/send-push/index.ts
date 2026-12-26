@@ -163,7 +163,7 @@ Deno.serve(async (req: Request) => {
     await sendExpo(tokens.map((to) => ({
       to,
       sound: "default",
-      title: first ? `New match ✦ ${name}` : name,
+      title: first ? `New match: ${name}` : name,
       body: content.slice(0, 140),
       data: { kind: "message", matchId: match_id },
     })));
