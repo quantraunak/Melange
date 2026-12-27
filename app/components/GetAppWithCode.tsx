@@ -35,7 +35,7 @@ export default function GetAppWithCode({
     // Long enough to read the line below before the App Store opens.
     setTimeout(() => {
       window.location.href = APP_STORE_URL;
-    }, 700);
+    }, 1800);
   }
 
   return (
@@ -50,14 +50,7 @@ export default function GetAppWithCode({
             Get the app
           </a>
         ) : null}
-        {appLink ? (
-          <a
-            href={appLink}
-            className="inline-flex items-center justify-center rounded-lg border border-rule px-6 py-3 text-base font-semibold"
-          >
-            Have it? Open the app
-          </a>
-        ) : code ? (
+        {code ? (
           <a
             href={`${WEB_APP_PATH}?invite=${code}`}
             className="inline-flex items-center justify-center rounded-lg border border-rule px-6 py-3 text-base font-semibold"
@@ -65,13 +58,19 @@ export default function GetAppWithCode({
             Sign up on the website
           </a>
         ) : null}
+        {appLink ? (
+          <a
+            href={appLink}
+            className="inline-flex items-center justify-center rounded-lg border border-rule px-6 py-3 text-base font-semibold"
+          >
+            Have it? Open the app
+          </a>
+        ) : null}
       </div>
       <p className="text-sm text-muted-ink" role="status">
         {copied
-          ? "Copied — paste it in the app when you sign up."
-          : code
-            ? `Your invite code: ${code}`
-            : null}
+          ? "Copied. In the app, tap Get started, then paste it into the invite field."
+          : null}
       </p>
     </div>
   );

@@ -178,7 +178,7 @@ export default function ProfileSetup({ profile, onDone }: { profile: Profile; on
   return (
     <div className="min-h-screen bg-paper px-4 py-10 text-ink">
       <div className="mx-auto max-w-xl space-y-8">
-        <h1 className="font-display text-4xl font-semibold">Finish your Melange profile ✨</h1>
+        <h1 className="font-display text-4xl font-semibold">Finish your Melange profile</h1>
 
         {needsRules ? (
           <section className="space-y-3">
