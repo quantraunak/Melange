@@ -27,6 +27,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
+ * The first code that works for anyone (not one sent to an email), as the
+ * invite page says to use it now. null when none does.
+ */
+async function workingCode(codes: (string | null)[]): Promise<string | null> {
+  for (const c of codes) {
+    if (!c) continue;
+    const invite = await getInvitePreview(c);
+    if (invite?.valid && !invite.for_email) return inviteParam(invite.code) ?? c;
+  }
+  return null;
+}
+
+/**
  * A shared project link. It shows the project, the team and the open spots.
  * Tapping a spot is the next step: the app asks for it once they're in
  * (?spot= rides along on the link it copies or opens). Opening it never adds
@@ -34,11 +47,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SharedProjectPage({ params, searchParams }: Props) {
   const p = await getSharedProject((await params).id);
-  // The link's ?i=: the invite of whoever shared it (38_open_door.sql).
-  const token = inviteParam((await searchParams)?.i);
-  const invite = token ? await getInvitePreview(token) : null;
-  const invited = !!token && !!invite?.valid && !invite.for_email;
   if (!p) notFound();
+  // The link's ?i=: the invite of whoever shared it (38_open_door.sql). With
+  // none, or one that doesn't work, the poster's own share code
+  // (invite_code, 39_links_always_work.sql), so the link still lets people in.
+  const token = await workingCode([inviteParam((await searchParams)?.i), inviteParam(p.invite_code ?? undefined)]);
+  const invited = !!token;
   const total = p.slots.reduce((n, s) => n + s.count, 0);
   const filled = p.slots.reduce((n, s) => n + Math.min(s.count, s.filled), 0);
   const open = p.slots.filter((s) => s.filled < s.count);
@@ -61,7 +75,13 @@ export default async function SharedProjectPage({ params, searchParams }: Props)
           </div>
         ) : null}
         <p className="melange-label mt-6">
-          {p.status === "finished" ? "Finished project" : p.status === "in_progress" ? "In progress" : "Open project"}
+          {p.status === "finished"
+            ? "Finished project"
+            : p.status === "in_progress"
+              ? "In progress"
+              : p.status === "paused"
+                ? "Not taking people right now"
+                : "Open project"}
         </p>
         <h1 className="mt-2 break-words font-display text-4xl font-semibold leading-tight sm:text-5xl">{p.title}</h1>
         {p.description ? <p className="mt-4 whitespace-pre-line text-lg leading-relaxed">{p.description}</p> : null}

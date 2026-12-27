@@ -1,11 +1,12 @@
-import { getInvitePreview } from "../lib/publicData";
+import { getInvitePreview, inviteParam } from "../lib/publicData";
 import GetAppWithCode from "./GetAppWithCode";
 
 /**
  * On a shared project, profile, event or story page opened from a link with
  * ?i=CODE: the person who shared it invited you, and here's how to get in.
- * Nothing when the code doesn't work (used up, expired): the page then reads
- * as it does for anyone.
+ * Nothing when the code doesn't work (canceled, or used up or expired before
+ * 39_links_always_work.sql): the page then reads as it does for anyone. The
+ * project page passes the poster's own code when the link's doesn't work.
  */
 export default async function InviteBox({
   token,
@@ -21,6 +22,9 @@ export default async function InviteBox({
 }) {
   const invite = token ? await getInvitePreview(token) : null;
   if (!token || !invite?.valid || invite.for_email) return null;
+  // A full or expired share code still works and points to the sharer's
+  // current one (39_links_always_work.sql); show that one.
+  const code = inviteParam(invite.code) ?? token;
   return (
     <section className={`border-l-2 border-ink py-1 pl-5 ${className}`}>
       <p className="melange-label">You&apos;re invited</p>
@@ -32,12 +36,12 @@ export default async function InviteBox({
         with.
       </p>
       <p className="mt-4 melange-label">Your invite code</p>
-      <p className="mt-1 select-all font-mono text-3xl font-semibold tracking-[0.12em]">{token}</p>
+      <p className="mt-1 select-all font-mono text-3xl font-semibold tracking-[0.12em]">{code}</p>
       <p className="mt-1 text-sm text-muted-ink">
         You&apos;ll enter this when you sign up in the app. Or sign up on the website first, then sign in on your phone.
       </p>
       <div className="mt-5">
-        <GetAppWithCode code={token} copy={copy} appLink={appLink} />
+        <GetAppWithCode code={code} copy={copy} appLink={appLink} />
       </div>
     </section>
   );

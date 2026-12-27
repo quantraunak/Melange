@@ -222,6 +222,8 @@ export type InvitePreview = {
   /** 38_open_door.sql: a link for many people, and when it runs out. */
   group?: boolean;
   expires_at?: string;
+  /** 39_links_always_work.sql: the code to use now (a full or expired share code points to the sharer's current one). */
+  code?: string;
 };
 
 /** ?i=CODE on a shared link, cleaned up. null when there isn't one. */
@@ -243,11 +245,14 @@ export type SharedProject = {
   title: string;
   description: string | null;
   cover_url: string | null;
-  status: "open" | "in_progress" | "finished";
+  /** paused: 39_links_always_work.sql (turned off, e.g. no activity for a while). */
+  status: "open" | "in_progress" | "finished" | "paused";
   owner: { name: string | null; avatar_url: string | null };
   /** id: 38_open_door.sql. */
   slots: { id?: string; label: string; count: number; filled: number }[];
   team: { name: string | null; avatar_url: string | null }[];
+  /** 39_links_always_work.sql: the poster's current share code, for a link with no working ?i=. */
+  invite_code?: string | null;
 };
 
 /** A project's share page (33_project_teams.sql). null: no such project, or no update yet. */
