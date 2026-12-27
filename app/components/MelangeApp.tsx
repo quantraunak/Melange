@@ -958,7 +958,7 @@ export default function MelangeApp({ onSignOut }: { onSignOut: () => void }) {
               ) : !currentPost ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center px-4">
                   <p className="text-blue-800 font-medium mb-1">
-                    {connectSearch || connectCat ? "Nobody matches that yet." : "You've seen everyone for now ✨"}
+                    {connectSearch || connectCat ? "Nobody matches that yet." : "You've seen everyone for now"}
                   </p>
                   <p className="text-gray-500 text-sm mb-4 max-w-[280px]">
                     {connectSearch || connectCat ? "Try something else, or clear the filter." : "New people join every week."}

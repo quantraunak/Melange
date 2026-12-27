@@ -25,11 +25,16 @@ export default async function InviteBox({
     <section className={`border-l-2 border-ink py-1 pl-5 ${className}`}>
       <p className="melange-label">You&apos;re invited</p>
       <h2 className="mt-2 font-display text-2xl font-semibold leading-tight">
-        {invite.from} invited you to Melange ✨
+        {invite.from && invite.from !== "Melange" ? `${invite.from} invited you to Melange` : "You're invited to Melange"}
       </h2>
       <p className="mt-2 leading-relaxed text-muted-ink">
         Sign up with any email and this code. Melange is where California creatives find people to make things
         with.
+      </p>
+      <p className="mt-4 melange-label">Your invite code</p>
+      <p className="mt-1 select-all font-mono text-3xl font-semibold tracking-[0.12em]">{token}</p>
+      <p className="mt-1 text-sm text-muted-ink">
+        You&apos;ll enter this when you sign up in the app. Or sign up on the website first, then sign in on your phone.
       </p>
       <div className="mt-5">
         <GetAppWithCode code={token} copy={copy} appLink={appLink} />

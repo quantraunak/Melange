@@ -43,7 +43,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           <>
             <p className="melange-label">You&apos;re invited</p>
             <h1 className="mt-3 font-display text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-              {invite.from} invited you to Melange ✨
+              {invite.from && invite.from !== "Melange" ? `${invite.from} invited you to Melange` : "You're invited to Melange"}
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-muted-ink">
               Melange is where California creatives find people to make things with: shoots, films, music,
